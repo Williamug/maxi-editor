@@ -85,6 +85,9 @@ export class BubbleMenu {
         },
         handleKeyDown: (view, event) => {
           if (event.key === 'Escape' && this.isOpen) {
+            // Stay hidden until the selection changes, even if an update is already queued
+            const { from, to } = view.state.selection;
+            this._dismissed = { doc: view.state.doc, from, to };
             this.hide();
             return true;
           }
@@ -107,6 +110,11 @@ export class BubbleMenu {
     const { editor } = this;
     if (!editor.view || editor.isReadOnly() || this._pointerDown) return false;
     const { selection } = editor.state;
+    if (this._dismissed) {
+      const d = this._dismissed;
+      if (d.doc === editor.state.doc && d.from === selection.from && d.to === selection.to) return false;
+      this._dismissed = null;
+    }
     if (!(selection instanceof TextSelection) || selection.empty) return false;
     if (selection.$from.parent.type.spec.code) return false; // no formatting in code blocks
     if (!editor.state.doc.textBetween(selection.from, selection.to).trim()) return false;

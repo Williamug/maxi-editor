@@ -7,6 +7,8 @@ import { open, setContent, selectText, Mod } from './helpers.js';
 
 /** Runs axe on the editor and its popovers only (not the playground page) */
 async function audit(page, { disable = [] } = {}) {
+  // Popovers fade in; measuring contrast mid-animation gives false failures
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
   const results = await new AxeBuilder({ page })
     .disableRules(disable)
     .include('.maxi')

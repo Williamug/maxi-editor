@@ -169,3 +169,39 @@ test('image: resize handle, alt text and remove', async ({ page }) => {
   await page.click('.maxi-image-bar [data-action="remove"]');
   expect(await html(page)).not.toContain('<img');
 });
+
+test('image toolbar follows the image when the editor scrolls', async ({ page }) => {
+  await page.click('#btn-sample');
+  const image = page.locator('.maxi-content .maxi-image img');
+  await image.scrollIntoViewIfNeeded();
+  await image.click();
+  const bar = page.locator('.maxi-image-bar');
+  await expect(bar).toBeVisible();
+
+  const gap = async () => {
+    const [b, i] = await Promise.all([bar.boundingBox(), image.boundingBox()]);
+    return Math.min(Math.abs(i.y - (b.y + b.height)), Math.abs(b.y - (i.y + i.height)));
+  };
+  await page.evaluate(() => { document.querySelector('.maxi-scroll').scrollTop -= 60; });
+  await page.waitForTimeout(100);
+  await expect(bar).toBeVisible();
+  expect(await gap()).toBeLessThan(20);
+
+  // Scrolled right out of view: hidden; back again: shown
+  await page.evaluate(() => { document.querySelector('.maxi-scroll').scrollTop = 0; });
+  await page.waitForTimeout(100);
+  await expect(bar).toBeHidden();
+  await image.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(100);
+  await expect(bar).toBeVisible();
+  expect(await gap()).toBeLessThan(20);
+});
+
+test('task items are spaced like other list items', async ({ page }) => {
+  await setContent(page, '<ul><li><p>A</p></li><li><p>B</p></li></ul><ul data-type="taskList"><li data-checked="false"><p>A</p></li><li data-checked="false"><p>B</p></li></ul>');
+  const gaps = await page.evaluate(() => [...document.querySelectorAll('.maxi-content ul')].map(ul => {
+    const [a, b] = ul.querySelectorAll(':scope > li');
+    return Math.round(b.getBoundingClientRect().top - a.getBoundingClientRect().bottom);
+  }));
+  expect(gaps[1]).toBeLessThanOrEqual(gaps[0] + 2);
+});

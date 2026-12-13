@@ -270,6 +270,8 @@ html.maxi-has-fullscreen { overflow: hidden; }
 }
 .maxi-task-check input:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 2px; }
 .maxi-task-content { flex: 1; min-width: 0; }
+/* Same spacing as other lists: the paragraph is wrapped, so "li > p" doesn't reach it */
+.maxi-content .maxi-task-content > p { margin: 0; }
 .maxi-content li.maxi-task[data-checked="true"] > .maxi-task-content { color: var(--maxi-text-muted); text-decoration: line-through; }
 
 /* Images: selection outline and resize handle */

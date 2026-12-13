@@ -120,6 +120,66 @@ class ImageToolbar {
         this.update(this.editor.view);
       }
     });
+
+    // Follow the image when the page or the editor scrolls. Runs a frame
+    // later so it comes after the popover manager closes popovers on scroll.
+    this._frame = null;
+    this._onScroll = () => {
+      if (this.pos === null || this._frame) return;
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+      this._frame = raf(() => { this._frame = null; this._place(); });
+    };
+  }
+
+  /**
+   * Called when the plugin view is created. ProseMirror recreates plugin views
+   * whenever the state is replaced (e.g. setContent), so listeners live here,
+   * not in the constructor.
+   */
+  attach() {
+    window.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', this._onScroll);
+  }
+
+  /** The selected image, or null when the selection is something else */
+  _selectedImage() {
+    const { selection } = this.editor.state;
+    return selection instanceof NodeSelection && selection.node.type.name === 'image' ? selection : null;
+  }
+
+  /**
+   * Places the toolbar at the visible part of the image, or hides it while
+   * the image is scrolled out of the editor
+   */
+  _place() {
+    const view = this.editor.view;
+    if (!view || !this._selectedImage() || this.editor.isReadOnly()) return;
+    if (!view.hasFocus() && !this.popover.element.contains(document.activeElement)) return;
+    const dom = view.nodeDOM(this.pos);
+    if (!dom || !dom.getBoundingClientRect) return;
+    // Measure the <img>: the inline wrapper's box follows the line, not the picture
+    const image = (dom.querySelector && dom.querySelector('img') || dom).getBoundingClientRect();
+    const area = this.editor.contentWrap.getBoundingClientRect();
+    const hasLayout = area.height > 0; // false in environments without layout (jsdom)
+    const top = hasLayout ? Math.max(image.top, area.top) : image.top;
+    const bottom = hasLayout ? Math.min(image.bottom, area.bottom) : image.bottom;
+    if (hasLayout && bottom - top < 8) {
+      if (this.popover.isOpen && !this.popover.element.contains(document.activeElement)) this.popover.hide();
+      return;
+    }
+    const rect = { left: image.left, right: image.right, width: image.width, top, bottom, height: bottom - top };
+    const toolbar = this.editor.toolbar && this.editor.toolbar.element;
+    const options = { placement: 'top', align: 'center', gap: 8, minTop: toolbar && toolbar.isConnected ? toolbar.getBoundingClientRect().bottom + 4 : 8 };
+    if (this.popover.isOpen) this.popover.reposition(rect, options);
+    else this.popover.show(rect, options);
+  }
+
+  detach() {
+    window.removeEventListener('scroll', this._onScroll, { capture: true });
+    window.removeEventListener('resize', this._onScroll);
+    if (this._frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._frame);
+    this._frame = null;
+    this.popover.hide();
   }
 
   _node() {
@@ -194,12 +254,7 @@ class ImageToolbar {
     this.pos = selection.from;
     if (this.mode === 'alt' && this.popover.isOpen) return;
     this._render(selection.node);
-    const dom = view.nodeDOM(this.pos);
-    const rect = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : view.coordsAtPos(this.pos);
-    const toolbar = this.editor.toolbar && this.editor.toolbar.element;
-    const options = { placement: 'top', align: 'center', gap: 8, minTop: toolbar && toolbar.isConnected ? toolbar.getBoundingClientRect().bottom + 4 : 8 };
-    if (this.popover.isOpen) this.popover.reposition(rect, options);
-    else this.popover.show(rect, options);
+    this._place();
   }
 }
 
@@ -211,10 +266,13 @@ export function imageControls(editor) {
   const toolbar = new ImageToolbar(editor);
   return new Plugin({
     key: imageControlsKey,
-    view: () => ({
-      update: (view) => toolbar.update(view),
-      destroy: () => toolbar.popover.hide()
-    }),
+    view: () => {
+      toolbar.attach();
+      return {
+        update: (view) => toolbar.update(view),
+        destroy: () => toolbar.detach()
+      };
+    },
     props: {
       nodeViews: {
         image: (node, view, getPos) => new ImageView(node, view, getPos, editor)
