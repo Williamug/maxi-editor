@@ -19,7 +19,8 @@ export {
 } from './plugins/index.js';
 
 // Export utilities (for advanced users)
-export { Sanitizer } from './core/Sanitizer.js';
-export { Selection } from './core/Selection.js';
+export { Sanitizer, escapeHTML, isSafeURL } from './core/Sanitizer.js';
 export { Modal } from './ui/Modal.js';
 export { ColorPicker } from './ui/ColorPicker.js';
+export { schema } from './core/schema.js';
+export { normalizeShortcut } from './core/KeyboardHandler.js';

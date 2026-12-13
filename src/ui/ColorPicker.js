@@ -1,210 +1,143 @@
 /**
- * Color Picker Component
- * Provides a UI for selecting colors
+ * Colour picker popover
+ *
+ * Tabs for text colour and highlight (whichever modes are enabled), a swatch
+ * grid, recent colours and a custom colour input.
  */
 
+import { Popover } from './Popover.js';
+import { escapeHTML } from '../core/Sanitizer.js';
+import { safeColor } from '../core/schema.js';
+
+export const TEXT_COLORS = [
+  '#6b7280', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0891b2', '#2563eb',
+  '#7c3aed', '#db2777', '#92400e', '#0f766e', '#1e40af', '#6d28d9', '#be185d', '#18181b'
+];
+
+export const HIGHLIGHT_COLORS = [
+  '#fef08a', '#fde68a', '#fed7aa', '#fecaca', '#fbcfe8', '#e9d5ff', '#c7d2fe',
+  '#bfdbfe', '#a5f3fc', '#bbf7d0', '#d9f99d', '#e5e7eb', '#fecdd3', '#ddd6fe', '#99f6e4'
+];
+
+const MODE_LABELS = { text: 'Text', highlight: 'Highlight' };
+
 export class ColorPicker {
-  constructor(onSelectCallback, colors = null) {
-    // Support both old and new constructor signatures
-    if (typeof onSelectCallback === 'function') {
-      this.onSelect = onSelectCallback;
-      this.colors = colors || this._getDefaultColors();
-    } else {
-      // Old signature: constructor(options)
-      const options = onSelectCallback || {};
-      this.colors = options.colors || this._getDefaultColors();
-      this.onSelect = options.onSelect || null;
-    }
-
-    this.element = null;
-    this.recentColors = [];
-  }
-
   /**
-   * Gets default color palette
-   * @private
+   * @param {MaxiEditor} editor
+   * @param {{onSelect: (mode: string, color: string|null) => void}} options
    */
-  _getDefaultColors() {
-    return [
-      '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff',
-      '#ffeb3b', '#ff9800', '#f44336', '#e91e63', '#9c27b0',
-      '#673ab7', '#3f51b5', '#2196f3', '#00bcd4', '#009688',
-      '#4caf50', '#8bc34a', '#cddc39', '#ffc107', '#ff5722'
-    ];
-  }
+  constructor(editor, { onSelect } = {}) {
+    this.editor = editor;
+    this.onSelect = onSelect || (() => {});
+    this.modes = new Set();
+    this.mode = 'text';
+    this.recent = [];
+    this.popover = new Popover(editor, { className: 'maxi-colors', label: 'Colours' });
 
-  /**
-   * Shows the color picker
-   * @param {HTMLElement|number} targetOrX - Button element or X coordinate
-   * @param {number} y - Y coordinate (if first param is number)
-   */
-  show(targetOrX, y) {
-    // Close any existing picker
-    if (this.element) {
-      this.close();
-    }
-
-    this.element = document.createElement('div');
-    this.element.classList.add('maxi-color-picker');
-
-    // Create color palette
-    const palette = document.createElement('div');
-    palette.classList.add('maxi-color-palette');
-
-    // Add predefined colors
-    this.colors.forEach(color => {
-      const colorOption = document.createElement('div');
-      colorOption.classList.add('maxi-color-option');
-      colorOption.style.backgroundColor = color;
-      colorOption.setAttribute('data-color', color);
-      colorOption.setAttribute('title', color);
-      colorOption.addEventListener('click', () => this._handleColorSelect(color));
-      palette.appendChild(colorOption);
+    const el = this.popover.element;
+    el.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-mode]');
+      if (tab) {
+        this.mode = tab.dataset.mode;
+        this.render();
+        const active = el.querySelector(`[data-mode="${this.mode}"]`);
+        if (active) active.focus();
+        return;
+      }
+      const swatch = e.target.closest('[data-color]');
+      if (swatch) this.select(swatch.dataset.color || null);
+      if (e.target.closest('.maxi-color-apply')) {
+        this.select(el.querySelector('.maxi-color-input').value);
+      }
     });
+    el.addEventListener('keydown', (e) => this._onKeyDown(e));
+  }
 
-    this.element.appendChild(palette);
+  get isOpen() { return this.popover.isOpen; }
 
-    // Add custom color input
-    const customColorSection = document.createElement('div');
-    customColorSection.classList.add('maxi-color-custom');
-    customColorSection.innerHTML = `
-      <label for="maxi-custom-color">Custom:</label>
-      <input type="color" id="maxi-custom-color" value="#000000">
-      <button type="button" class="maxi-color-apply">Apply</button>
-    `;
+  /** Enables a mode ('text' or 'highlight') */
+  addMode(mode) {
+    // Keep a stable tab order whatever order the plugins load in
+    const order = ['text', 'highlight'];
+    this.modes = new Set([...this.modes, mode].sort((x, y) => order.indexOf(x) - order.indexOf(y)));
+  }
 
-    const customInput = customColorSection.querySelector('#maxi-custom-color');
-    const applyBtn = customColorSection.querySelector('.maxi-color-apply');
-
-    applyBtn.addEventListener('click', () => {
-      this._handleColorSelect(customInput.value);
-    });
-
-    this.element.appendChild(customColorSection);
-
-    // Add recent colors if any
-    if (this.recentColors.length > 0) {
-      const recentSection = document.createElement('div');
-      recentSection.classList.add('maxi-color-recent');
-      recentSection.innerHTML = '<div class="maxi-color-label">Recent:</div>';
-
-      const recentPalette = document.createElement('div');
-      recentPalette.classList.add('maxi-color-palette');
-
-      this.recentColors.forEach(color => {
-        const colorOption = document.createElement('div');
-        colorOption.classList.add('maxi-color-option');
-        colorOption.style.backgroundColor = color;
-        colorOption.setAttribute('data-color', color);
-        colorOption.addEventListener('click', () => this._handleColorSelect(color));
-        recentPalette.appendChild(colorOption);
-      });
-
-      recentSection.appendChild(recentPalette);
-      this.element.appendChild(recentSection);
-    }
-
-    // Position the picker
-    this.element.style.position = 'absolute';
-    this.element.style.zIndex = '1000';
-
-    // Determine position
-    let x, yPos;
-
-    if (typeof targetOrX === 'object' && targetOrX.getBoundingClientRect) {
-      // targetOrX is a button element
-      const rect = targetOrX.getBoundingClientRect();
-      x = rect.left + window.scrollX;
-      yPos = rect.bottom + window.scrollY + 5; // 5px below button
-    } else {
-      // targetOrX is x coordinate
-      x = targetOrX;
-      yPos = y;
-    }
-
-    this.element.style.left = `${x}px`;
-    this.element.style.top = `${yPos}px`;
-
-    document.body.appendChild(this.element);
-
-    // Adjust position if picker goes off-screen
-    setTimeout(() => {
-      const pickerRect = this.element.getBoundingClientRect();
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-
-      // Adjust horizontal position if off-screen
-      if (pickerRect.right > viewportWidth) {
-        const newX = viewportWidth - pickerRect.width - 10;
-        this.element.style.left = `${newX}px`;
-      }
-
-      // Adjust vertical position if off-screen
-      if (pickerRect.bottom > viewportHeight) {
-        // Show above the button instead
-        if (typeof targetOrX === 'object' && targetOrX.getBoundingClientRect) {
-          const rect = targetOrX.getBoundingClientRect();
-          const newY = rect.top + window.scrollY - pickerRect.height - 5;
-          this.element.style.top = `${newY}px`;
-        }
-      }
-    }, 0);
-
-    // Close on outside click
-    setTimeout(() => {
-      document.addEventListener('click', this._outsideClickHandler);
-    }, 100);
+  palette(mode) {
+    const custom = this.editor.config.colorPalette;
+    if (Array.isArray(custom) && custom.length) return custom.map(safeColor).filter(Boolean);
+    return mode === 'highlight' ? HIGHLIGHT_COLORS : TEXT_COLORS;
   }
 
   /**
-   * Handles color selection
-   * @param {string} color - Selected color
-   * @private
+   * @param {HTMLElement} anchor
+   * @param {string} [mode]
    */
-  _handleColorSelect(color) {
-    // Add to recent colors
-    if (!this.recentColors.includes(color)) {
-      this.recentColors.unshift(color);
-      if (this.recentColors.length > 8) {
-        this.recentColors.pop();
-      }
-    }
+  open(anchor, mode) {
+    if (mode && this.modes.has(mode)) this.mode = mode;
+    if (!this.modes.has(this.mode)) this.mode = [...this.modes][0] || 'text';
+    this.render();
+    this.popover.show(anchor);
+    const first = this.popover.element.querySelector('.maxi-swatch');
+    if (first) first.focus({ preventScroll: true });
+  }
 
-    if (this.onSelect) {
-      this.onSelect(color);
-    }
+  close(options) { this.popover.hide(options); }
 
+  toggle(anchor, mode) {
+    if (this.isOpen && this.popover.anchor === anchor && (!mode || mode === this.mode)) this.close();
+    else this.open(anchor, mode);
+  }
+
+  render() {
+    const swatch = (color) => color
+      ? `<button type="button" class="maxi-swatch" data-color="${escapeHTML(color)}" style="background:${escapeHTML(color)}" aria-label="${escapeHTML(color)}" title="${escapeHTML(color)}"></button>`
+      : `<button type="button" class="maxi-swatch is-none" data-color="" aria-label="${this.mode === 'text' ? 'Default colour' : 'No highlight'}" title="${this.mode === 'text' ? 'Default colour' : 'No highlight'}"></button>`;
+
+    const tabs = this.modes.size > 1
+      ? `<div class="maxi-tabs" role="tablist">${[...this.modes].map(m =>
+        `<button type="button" role="tab" data-mode="${m}" aria-selected="${m === this.mode}" tabindex="${m === this.mode ? 0 : -1}">${MODE_LABELS[m] || m}</button>`).join('')}</div>`
+      : `<div class="maxi-colors-title">${MODE_LABELS[this.mode] || 'Colour'}</div>`;
+
+    const recent = this.recent.length
+      ? `<div class="maxi-colors-sub">Recent</div><div class="maxi-swatches">${this.recent.map(swatch).join('')}</div>`
+      : '';
+
+    this.popover.element.innerHTML = `
+      ${tabs}
+      <div class="maxi-swatches" role="group" aria-label="${MODE_LABELS[this.mode]} colours">${[null, ...this.palette(this.mode)].map(swatch).join('')}</div>
+      ${recent}
+      <div class="maxi-colors-custom">
+        <label>Custom <input type="color" class="maxi-color-input" value="${this.mode === 'highlight' ? '#fef08a' : '#2563eb'}"></label>
+        <button type="button" class="maxi-btn-primary maxi-btn-small maxi-color-apply">Apply</button>
+      </div>`;
+  }
+
+  select(color) {
+    const value = color ? safeColor(color) : null;
+    if (color && !value) return;
+    if (value && !this.recent.includes(value)) {
+      this.recent.unshift(value);
+      this.recent.length = Math.min(this.recent.length, 8);
+    }
     this.close();
+    this.onSelect(this.mode, value);
   }
 
-  /**
-   * Handles outside clicks
-   * @private
-   */
-  _outsideClickHandler = (e) => {
-    if (this.element && !this.element.contains(e.target)) {
-      this.close();
-    }
+  _onKeyDown(e) {
+    const swatches = [...this.popover.element.querySelectorAll('.maxi-swatch')];
+    const index = swatches.indexOf(document.activeElement);
+    if (index < 0) return;
+    const perRow = 8;
+    const moves = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRow, ArrowUp: -perRow };
+    if (moves[e.key] === undefined) return;
+    e.preventDefault();
+    const next = swatches[Math.max(0, Math.min(swatches.length - 1, index + moves[e.key]))];
+    if (next) next.focus();
   }
 
-  /**
-   * Closes the color picker
-   */
-  close() {
-    document.removeEventListener('click', this._outsideClickHandler);
-
-    if (this.element && this.element.parentNode) {
-      this.element.parentNode.removeChild(this.element);
-    }
-
-    this.element = null;
-  }
-
-  /**
-   * Destroys the color picker and cleans up
-   */
   destroy() {
-    this.close();
-    this.recentColors = [];
+    this.popover.destroy();
   }
 }
+
+export default ColorPicker;

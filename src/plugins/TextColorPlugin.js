@@ -1,48 +1,41 @@
 /**
  * Text Color Plugin
- * Allows users to change text color using a color picker
+ * Toolbar item: 'textColor'. Command: 'textColor' (opens the picker) or
+ * 'textColor' with a value, e.g. executeCommand('textColor', '#dc2626').
  */
 
-import { ColorPicker } from '../ui/ColorPicker.js';
+import { getMarkAttrs } from '../core/commands.js';
+import { getColorPicker, anchorFor } from './shared.js';
 
 export class TextColorPlugin {
-  /**
-   * Initializes the plugin
-   * @param {MaxiEditor} editor - Editor instance
-   */
   static init(editor) {
-    let colorPicker = null;
+    const picker = getColorPicker(editor);
+    picker.addMode('text');
 
-    // Register the textColor command
-    editor.registerCommand('textColor', () => {
-      // Create color picker if it doesn't exist
-      if (!colorPicker) {
-        colorPicker = new ColorPicker((color) => {
-          // Apply text color
-          try {
-            document.execCommand('foreColor', false, color);
-            editor.element.focus();
-          } catch (error) {
-            console.error('Failed to apply text color:', error);
-          }
-        }, editor.config.colorPalette);
-      }
-
-      // Get the button element
-      const button = editor.toolbar.element.querySelector('[data-command="textColor"]');
-      if (button) {
-        colorPicker.show(button);
-      }
+    editor.registerCommand('textColor', (value) => {
+      if (value !== null && value !== undefined) return editor.executeCommand('setTextColor', value);
+      picker.toggle(anchorFor(editor, 'textColor'), 'text');
+      return true;
     });
 
-    // Cleanup when editor is destroyed
-    const originalDestroy = editor.destroy.bind(editor);
-    editor.destroy = () => {
-      if (colorPicker) {
-        colorPicker.destroy();
+    editor.registerToolbarItem('textColor', {
+      label: 'Text colour',
+      icon: 'textColor',
+      group: 'color',
+      opensPopover: true,
+      className: 'maxi-color-btn',
+      run: (ed, button) => picker.toggle(button, 'text'),
+      render(button, ed) {
+        const attrs = getMarkAttrs(ed.state, ed.schema.marks.textColor);
+        let bar = button.querySelector('.maxi-color-bar');
+        if (!bar) {
+          bar = document.createElement('span');
+          bar.className = 'maxi-color-bar';
+          button.appendChild(bar);
+        }
+        bar.style.background = attrs ? attrs.color : 'currentColor';
       }
-      originalDestroy();
-    };
+    });
   }
 }
 

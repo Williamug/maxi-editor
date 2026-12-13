@@ -65,3 +65,13 @@ export const sampleStats = {
     readingTimeMinutes: 1
   }
 };
+
+/**
+ * Editor HTML with jsdom's style normalisation undone (rgb() -> hex, no
+ * trailing semicolon), so assertions match what browsers produce.
+ */
+export function html(editor) {
+  return editor.getContent()
+    .replace(/rgb\((\d+), (\d+), (\d+)\)/g, (m, r, g, b) => '#' + [r, g, b].map(n => Number(n).toString(16).padStart(2, '0')).join(''))
+    .replace(/;"/g, '"');
+}

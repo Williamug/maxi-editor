@@ -1,14 +1,11 @@
 /**
  * Strikethrough Plugin
- * Adds strikethrough formatting
+ * Strikethrough is built in since v2.1; this plugin is kept so existing
+ * configurations that list it keep working. It does nothing.
  */
 
-import { Selection } from '../core/Selection.js';
-
 export class StrikeThroughPlugin {
-  static init(editor) {
-    editor.registerCommand('strikethrough', () => {
-      Selection.toggleFormat('s');
-    });
-  }
+  static init() {}
 }
+
+export default StrikeThroughPlugin;

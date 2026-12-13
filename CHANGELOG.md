@@ -5,6 +5,67 @@ All notable changes to MaxiEditor will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [3.0.0] - 2026-12-13
+
+The editing engine has been replaced and the UI redesigned; see "Breaking changes".
+
+### Breaking changes
+- The editor now runs on [ProseMirror](https://prosemirror.net) instead of `document.execCommand`. Content is held in a document model, so the output HTML is normalized: list items contain paragraphs (`<li><p>…</p></li>`), `<b>`/`<i>`/`<strike>`/`<font color>` become `<strong>`/`<em>`/`<s>`/`<span style="color">`, and markup the editor doesn't support is dropped
+- The element passed to `MaxiEditor.set()` becomes the editor's outer container (`editor.container`); `editor.element` is now the editable element inside it. The `maxi-editor` class is replaced by `maxi`
+- New stylesheet: all classes are prefixed and scoped to `.maxi-root`, and the editor no longer styles every `button` and `select` on the page. Custom CSS written for v2 will need updating; prefer the `--maxi-*` custom properties
+- `editor.history` is now a small facade (`undo`, `redo`, `canUndo`, `canRedo`, `clear`, `depth`); `history.save()` and `history.stack` are gone
+- `setContent()` is no longer undoable unless you pass `{ addToHistory: true }`
+- Shortcuts use ProseMirror key names (`Mod-Shift-t`); the v2 form (`Ctrl+Shift+T`) is still accepted
+- Removed: the `Selection` export, `src/commands/`, `core/History.js`, the unused `utils/a11y.js` and `utils/errorHandler.js`, and the `handlePaste` option
+- About 120 KB gzipped for the full browser build (was about 22 KB)
+
+### Added
+- Redesigned UI: icon toolbar with automatic groups, dropdowns for text style, font and alignment, tooltips with shortcuts, and items that don't fit move into a "More" menu
+- Light, dark and system themes (`theme`), `accentColor`, `setTheme()`, `setAccentColor()`
+- Inline link editor (`Mod+K`) with URL validation and a preview with open, edit and remove actions
+- Colour picker popover with Text and Highlight tabs, recent colours and a custom colour
+- Tables: size grid, header row, row/column/merge/delete actions, resizable columns and Tab between cells
+- Images: paste and drag-and-drop, toasts instead of `alert()`, optional `uploadImage(file)` hook
+- New toolbar items: `code`, `blockquote`, `codeBlock`, `horizontalRule`, `clearFormatting`, `align`, `justifyFull`, `fullscreen`
+- `onChange`, `onFocus`, `onBlur`, `onSelectionChange` options and `on()`/`off()` events
+- `getJSON()`, `setJSON()`, `getText()`, `isEmpty()`, `focus()`, `blur()`, `hasFocus()`, `notify()`
+- `readOnly`, `setReadOnly()`, `statusBar`, `autofocus`, `spellcheck`, `content`, `minHeight`, `maxHeight`, `fonts`, `headingLevels` options
+- `registerToolbarItem()`, `addShortcut()` and `addProseMirrorPlugin()` for plugins
+- Enhancing a `<textarea>` keeps its value in sync for plain form posts
+- Neighbouring lists of the same type are merged; Tab nests list items and never traps focus outside lists and tables
+- Accessible dialogs (`role="dialog"`, focus trap, focus return) and keyboard-operable menus
+- Floating formatting toolbar on text selection (`bubbleMenu`), placed so it never covers the main toolbar
+- Slash commands (`slashCommands`): type `/` to insert blocks, with filtering, keyboard navigation and `registerSlashCommand()` for plugins
+- Markdown shortcuts (`markdownShortcuts`) for headings, quotes, lists, task lists, code blocks, dividers and inline formatting, undone with Backspace; `typography` for em dashes and ellipses
+- Task lists (`taskList` toolbar item, `Mod+Shift+9`, `[ ] `), saved as `<ul data-type="taskList"><li data-checked="…">`
+- Images: drag handle to resize and an image toolbar for alt text, preset sizes, original size and removal (`imageResize`)
+- Links: URLs are linked as you type, and pasting a URL over selected text links it (`autolink`)
+- Accessibility: WCAG 2.1 AA audit with axe in light and dark themes in CI; a polite live region that announces formatting shortcuts ("Bold on") and the highlighted slash command; `announce()` for apps; `aria-activedescendant` while the slash menu is open; contrast-safe accent, danger and focus colours in dark mode; Windows High Contrast (`forced-colors`) styles; reduced-motion support. See `docs/ACCESSIBILITY.md`
+- Browser test suite (Playwright): `npm run test:e2e`, also run in CI
+- The CDN/UMD build now includes every plugin, available as `MaxiEditor.HighlightPlugin` and so on
+- `escapeHTML`, `isSafeURL` and `schema` are exported
+- `sanitizerOptions` config is now applied (it was documented but ignored)
+- `examples/` playground and `npm run dev` server with live reload
+- Package `exports` map: `@williamug/maxi-editor`, `@williamug/maxi-editor/plugins`, `@williamug/maxi-editor/style.css`
+
+### Security
+- DOMPurify is now actually bundled. The browser build previously left `require('dompurify')` unresolved and silently fell back to the built-in sanitizer
+- Upgraded DOMPurify to 3.5.1 (fixes several published advisories)
+- Fixed a sanitizer bypass where `java&#x09;script:` URLs were kept by the fallback sanitizer
+- Escaped user-controlled values inserted into HTML by `Modal`, `InsertLinkPlugin` and `ImageUploadPlugin`
+- `sanitize: undefined` no longer disables sanitization
+
+### Fixed
+- `package.json` `main` pointed to a file that did not exist
+- `npm run dev` crashed on startup
+- CI now runs on `v2.x-2` and phase branches, builds the bundle and checks `dist/` is up to date
+
+### Removed
+- The v1 single-file editor (`src/maxi-editor.js`) and old demo pages, replaced by `examples/`
+- The stray `dist/maxi-editor-styles.js` build artifact
+
 ## [2.0.0] - 2025-12-22
 
 ### Added
@@ -144,5 +205,7 @@ editor.destroy(); // Always call when done
 
 ---
 
-[2.0.0]: https://github.com/username/maxi-editor/releases/tag/v2.0.0
-[1.0.0]: https://github.com/username/maxi-editor/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/Williamug/maxi-editor/compare/v2.0.1...v3.0.0
+[2.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v2.0.0
+[1.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v1.0.0

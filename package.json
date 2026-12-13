@@ -1,19 +1,44 @@
 {
   "name": "@williamug/maxi-editor",
   "type": "module",
-  "version": "2.0.0",
-  "description": "MaxiEditor is a free, open source, lightweight, customizable rich text editor designed for easy integration with web projects. It offers essential text editing features with a flexible toolbar, user-configurable size, and plugin architecture for extended functionality.",
-  "main": "maxi-editor.js",
+  "version": "3.0.0",
+  "description": "MaxiEditor is a free, open source, modern rich text editor built on ProseMirror: a clean, themeable UI with a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, plus a plugin architecture and sanitized, predictable HTML output.",
+  "main": "dist/maxi-editor.min.js",
+  "module": "src/index.js",
+  "style": "dist/maxi-editor.min.css",
+  "exports": {
+    ".": {
+      "import": "./src/index.js",
+      "default": "./dist/maxi-editor.min.js"
+    },
+    "./plugins": "./src/plugins/index.js",
+    "./style.css": "./dist/maxi-editor.min.css",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/__tests__",
+    "!src/test-fixtures.js",
+    "docs"
+  ],
+  "sideEffects": [
+    "*.css",
+    "./src/umd.js"
+  ],
   "publishConfig": {
     "registry": "https://npm.pkg.github.com/"
   },
   "scripts": {
-    "dev": "webpack --mode development --watch",
+    "dev": "webpack serve --config webpack.dev.cjs",
     "build": "webpack --config webpack.prod.cjs",
     "test": "jest --config=jest.config.cjs",
     "test:watch": "jest --config=jest.config.cjs --watch",
     "test:coverage": "jest --config=jest.config.cjs --coverage",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "test:e2e": "npm run build && playwright test",
+    "test:all": "npm test && npm run test:e2e"
   },
   "repository": {
     "type": "git",
@@ -40,8 +65,10 @@
   },
   "homepage": "https://github.com/Williamug/maxi-editor#readme",
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@babel/core": "^7.28.5",
     "@babel/preset-env": "^7.28.5",
+    "@playwright/test": "^1.66.0",
     "babel-jest": "^30.2.0",
     "babel-loader": "^10.0.0",
     "css-loader": "^7.1.2",
@@ -50,9 +77,30 @@
     "jest-environment-jsdom": "^30.2.0",
     "mini-css-extract-plugin": "^2.9.4",
     "terser-webpack-plugin": "^5.3.16",
-    "webpack-cli": "^6.0.1"
+    "webpack": "^5.113.0",
+    "webpack-cli": "^6.0.1",
+    "webpack-dev-server": "^5.2.7"
   },
   "dependencies": {
-    "dompurify": "^3.3.1"
-  }
+    "dompurify": "^3.5.1",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-dropcursor": "^1.8.4",
+    "prosemirror-gapcursor": "^1.4.1",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "^1.8.5",
+    "prosemirror-transform": "^1.13.0",
+    "prosemirror-view": "^1.44.3"
+  },
+  "browserslist": [
+    "chrome >= 100",
+    "edge >= 100",
+    "firefox >= 100",
+    "safari >= 15.4",
+    "ios_saf >= 15.4"
+  ]
 }

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MaxiEditor 3 — Showcase</title>
+  <!--
+    Screenshot page for the README and docs. It runs the real build from dist/
+    (run `npm run build` first). Pick a scene, press H to hide the controls,
+    then take the screenshot. Add ?scene=slash&theme=dark&clean to the URL to
+    open a scene directly.
+  -->
+  <link rel="stylesheet" href="../dist/maxi-editor.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 15% -10%, #e0e7ff 0%, transparent 60%),
+                  radial-gradient(900px 500px at 100% 0%, #fae8ff 0%, transparent 55%),
+                  #f5f6fa;
+      color: #18181b;
+      transition: background .2s;
+    }
+    body.dark {
+      background: radial-gradient(1200px 600px at 15% -10%, #1e1b4b 0%, transparent 60%),
+                  radial-gradient(900px 500px at 100% 0%, #3b0764 0%, transparent 55%),
+                  #0b0b10;
+      color: #f2f2f4;
+    }
+
+    /* Controls ---------------------------------------------------------- */
+    .controls {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, .85); backdrop-filter: blur(8px);
+      border-bottom: 1px solid #e4e4e8;
+      font-size: 13px;
+    }
+    body.dark .controls { background: rgba(20, 20, 26, .85); border-color: #2a2a31; }
+    body.clean .controls { display: none; }
+    .controls strong { margin-right: 6px; }
+    .controls .group { display: flex; gap: 4px; align-items: center; padding-right: 10px; margin-right: 2px; border-right: 1px solid #e4e4e8; }
+    body.dark .controls .group { border-color: #2a2a31; }
+    .controls .group:last-child { border: 0; }
+    .controls button, .controls select {
+      font: inherit; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+      border: 1px solid #d1d1d8; background: #fff; color: inherit;
+    }
+    body.dark .controls button, body.dark .controls select { background: #1e1e24; border-color: #3a3a43; }
+    .controls button[aria-pressed="true"] { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+    .controls input[type="color"] { width: 32px; height: 28px; padding: 0; border: 1px solid #d1d1d8; border-radius: 7px; background: none; cursor: pointer; }
+    .controls .hint { margin-left: auto; color: #6b6b76; }
+    body.dark .controls .hint { color: #9a9aa6; }
+    .controls kbd { font: 12px ui-monospace, Menlo, monospace; padding: 1px 5px; border: 1px solid #d1d1d8; border-radius: 4px; }
+
+    /* Stage ------------------------------------------------------------- */
+    .stage { padding: 56px 24px 72px; }
+    .frame { max-width: 860px; margin: 0 auto; transition: max-width .2s; }
+    body.narrow .frame { max-width: 420px; }
+    .intro { text-align: center; margin: 0 auto 28px; }
+    .intro h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.02em; }
+    .intro p { margin: 0; color: #5f5f6a; font-size: 16px; }
+    body.dark .intro p { color: #9a9aa6; }
+    body.no-intro .intro { display: none; }
+    .frame .maxi { box-shadow: 0 24px 60px rgba(30, 27, 75, .14), 0 4px 14px rgba(30, 27, 75, .06); }
+    body.dark .frame .maxi { box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+  </style>
+</head>
+<body>
+  <div class="controls" role="region" aria-label="Showcase controls">
+    <strong>Showcase</strong>
+    <div class="group" id="scenes" aria-label="Scene">
+      <button data-scene="overview">Overview</button>
+      <button data-scene="bubble">Floating toolbar</button>
+      <button data-scene="colors">Colours</button>
+      <button data-scene="slash">Slash menu</button>
+      <button data-scene="link">Link</button>
+      <button data-scene="image">Image</button>
+      <button data-scene="table">Table</button>
+      <button data-scene="tasks">Task list</button>
+      <button data-scene="style">Text styles</button>
+    </div>
+    <div class="group">
+      <select id="theme" aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+      <input type="color" id="accent" value="#4f46e5" aria-label="Accent colour">
+      <button id="narrow" aria-pressed="false" title="Show the toolbar at a phone width">Narrow</button>
+      <button id="intro" aria-pressed="true" title="Show the title above the editor">Title</button>
+    </div>
+    <span class="hint">Press <kbd>H</kbd> to hide these controls</span>
+  </div>
+
+  <main class="stage">
+    <div class="frame">
+      <div class="intro">
+        <h1>MaxiEditor</h1>
+        <p>A modern rich text editor for the web, built on ProseMirror.</p>
+      </div>
+      <div id="editor"></div>
+    </div>
+  </main>
+
+  <script src="../dist/maxi-editor.min.js"></script>
+  <script>
+    const {
+      HighlightPlugin, InsertLinkPlugin, RemoveLinkPlugin, StrikeThroughPlugin,
+      TablePlugin, TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin
+    } = MaxiEditor;
+
+    // A raster banner (SVG data URLs are not accepted as images)
+    function banner() {
+      const c = document.createElement('canvas');
+      c.width = 1200; c.height = 420;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 1200, 420);
+      grad.addColorStop(0, '#6366f1'); grad.addColorStop(.55, '#8b5cf6'); grad.addColorStop(1, '#ec4899');
+      g.fillStyle = grad; g.fillRect(0, 0, 1200, 420);
+      g.globalAlpha = .16; g.fillStyle = '#fff';
+      [[980, 60, 220], [1120, 360, 160], [120, 400, 200], [520, -40, 120]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+      g.globalAlpha = 1; g.fillStyle = '#fff';
+      g.font = '700 64px system-ui, -apple-system, Segoe UI, sans-serif';
+      g.fillText('Launch week', 80, 200);
+      g.globalAlpha = .85;
+      g.font = '400 30px system-ui, -apple-system, Segoe UI, sans-serif';
+      g.fillText('Monday 3 March  ·  Main stage', 82, 256);
+      return c.toDataURL('image/png');
+    }
+
+    const DOCUMENT = `
+      <h1>Product launch plan</h1>
+      <p>Everything the team needs for <strong>launch week</strong>: what ships, who owns it, and what is still open. Edit anything — it's a <em>live</em> editor, with <mark style="background-color: #fef08a">highlights</mark>, <span style="color: #4f46e5">colours</span> and <a href="https://example.com/launch">links</a>.</p>
+      <h2>This week</h2>
+      <ul data-type="taskList">
+        <li data-checked="true"><p>Finalise pricing page copy</p></li>
+        <li data-checked="true"><p>Record the product walkthrough</p></li>
+        <li data-checked="false"><p>Send the press kit to partners</p></li>
+        <li data-checked="false"><p>Schedule launch posts</p></li>
+      </ul>
+      <h2>Owners</h2>
+      <table>
+        <tr><th><p>Area</p></th><th><p>Owner</p></th><th><p>Status</p></th></tr>
+        <tr><td><p>Website</p></td><td><p>Amara</p></td><td><p><span style="color: #16a34a">Ready</span></p></td></tr>
+        <tr><td><p>Docs</p></td><td><p>Jonas</p></td><td><p><span style="color: #d97706">In review</span></p></td></tr>
+        <tr><td><p>Support</p></td><td><p>Priya</p></td><td><p><span style="color: #16a34a">Ready</span></p></td></tr>
+      </table>
+      <blockquote><p>Ship small, ship often, and write it down.</p></blockquote>
+      <p><img src="${banner()}" alt="Launch week banner" width="520"></p>
+      <h2>Embed snippet</h2>
+      <pre><code>const editor = MaxiEditor.set('#editor', { theme: 'auto' });</code></pre>
+      <p>Type <code>/</code> on a new line for more blocks.</p>`;
+
+    let editor = null;
+
+    function create() {
+      if (editor) editor.destroy();
+      editor = MaxiEditor.set('#editor', {
+        toolbar: [
+          'undo', 'redo', 'headingSelector',
+          'bold', 'italic', 'underline', 'strikethrough', 'code',
+          'textColor', 'highlight', 'align',
+          'insertUnorderedList', 'insertOrderedList', 'taskList',
+          'insertLink', 'insertImage', 'insertTable', 'blockquote', 'codeBlock', 'horizontalRule',
+          'fullscreen'
+        ],
+        plugins: [
+          HighlightPlugin, InsertLinkPlugin, RemoveLinkPlugin, StrikeThroughPlugin,
+          TablePlugin, TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin
+        ],
+        content: DOCUMENT,
+        theme: document.getElementById('theme').value,
+        accentColor: document.getElementById('accent').value,
+        placeholder: 'Start writing…',
+        height: document.body.classList.contains('narrow') ? '640px' : '560px'
+      });
+    }
+
+    // ---- Helpers for scenes ----------------------------------------------
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+    // The current selection's class (TextSelection) gives access to ProseMirror's selection
+    // classes without a separate import; its parent is the base Selection class
+    const Sel = () => editor.state.selection.constructor;
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    function closeAll() {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      editor.blur();
+      getSelection().removeAllRanges();
+      window.scrollTo(0, 0);
+    }
+
+    /** Selects text inside the editor with a real DOM selection */
+    function selectText(text, within = editor.element) {
+      const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const i = node.data.indexOf(text);
+        if (i < 0) continue;
+        editor.focus();
+        const range = document.createRange();
+        range.setStart(node, i); range.setEnd(node, i + text.length);
+        getSelection().removeAllRanges(); getSelection().addRange(range);
+        return node.parentElement;
+      }
+      throw new Error(`"${text}" not found`);
+    }
+
+    function caretAt(text, offset = 0) {
+      const el = selectText(text);
+      getSelection().collapseToStart();
+      if (offset) for (let i = 0; i < offset; i++) getSelection().modify('move', 'forward', 'character');
+      return el;
+    }
+
+    /** Types like a user, so input rules and the slash menu run */
+    function type(text) {
+      const { view } = editor;
+      for (const ch of text) {
+        const { from, to } = view.state.selection;
+        const handled = view.someProp('handleTextInput', f => f(view, from, to, ch));
+        if (!handled) view.dispatch(view.state.tr.insertText(ch, from, to));
+      }
+    }
+
+    function scrollToEditorTop() {
+      const top = document.querySelector('.frame').getBoundingClientRect().top + scrollY - 24;
+      window.scrollTo(0, Math.max(0, top));
+    }
+
+    // ---- Scenes -----------------------------------------------------------
+    const scenes = {
+      async overview() {},
+
+      async bubble() {
+        selectText('launch week');
+        await frame(); await wait(60);
+      },
+
+      async colors() {
+        selectText('launch week');
+        await frame(); await wait(60);
+        document.querySelector('.maxi-bubble [data-command="textColor"]').click();
+      },
+
+      async slash() {
+        // Add an empty line after the first paragraph, put the cursor there and type "/"
+        const { view } = editor;
+        const doc = view.state.doc;
+        let after = 0;
+        doc.forEach((node, offset, index) => { if (index === 1) after = offset + node.nodeSize; });
+        view.dispatch(view.state.tr.insert(after, editor.state.schema.nodes.paragraph.create()));
+        view.dispatch(view.state.tr.setSelection(Sel().near(view.state.doc.resolve(after + 1))));
+        editor.focus();
+        type('/');
+        await frame();
+      },
+
+      async link() {
+        caretAt('links', 2);
+        await frame(); await wait(60);
+      },
+
+      async image() {
+        const { view } = editor;
+        let imagePos = null;
+        view.state.doc.descendants((node, pos) => {
+          if (imagePos === null && node.type.name === 'image') imagePos = pos;
+          return imagePos === null;
+        });
+        editor.focus();
+        view.dispatch(view.state.tr.setSelection(Object.getPrototypeOf(Sel()).fromJSON(view.state.doc, { type: 'node', anchor: imagePos })));
+        editor.element.querySelector('img').scrollIntoView({ block: 'center' });
+        await frame(); await wait(60);
+      },
+
+      async table() {
+        caretAt('Docs');
+        document.querySelector('.maxi-content table').scrollIntoView({ block: 'center' });
+        await frame();
+        editor.executeCommand('insertTable');
+      },
+
+      async tasks() {
+        caretAt('Schedule launch posts', 21);
+        document.querySelector('.maxi-content ul[data-type="taskList"]').scrollIntoView({ block: 'center' });
+      },
+
+      async style() {
+        caretAt('Product launch plan', 3);
+        await frame();
+        document.querySelector('.maxi-toolbar [data-command="headingSelector"]').click();
+      }
+    };
+
+    async function show(name) {
+      document.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scene === name)));
+      create();
+      closeAll();
+      await frame();
+      if (name !== 'overview') scrollToEditorTop();
+      await scenes[name]();
+      const url = new URL(location.href);
+      url.searchParams.set('scene', name);
+      history.replaceState(null, '', url);
+    }
+
+    // ---- Controls ---------------------------------------------------------
+    let current = 'overview';
+    document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => { current = b.dataset.scene; show(current); }));
+    document.getElementById('theme').addEventListener('change', (e) => {
+      document.body.classList.toggle('dark', e.target.value === 'dark');
+      show(current);
+    });
+    document.getElementById('accent').addEventListener('change', () => show(current));
+    const toggle = (id, cls, invert) => document.getElementById(id).addEventListener('click', (e) => {
+      const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+      e.currentTarget.setAttribute('aria-pressed', String(on));
+      document.body.classList.toggle(cls, invert ? !on : on);
+      setTimeout(() => show(current), 220);
+    });
+    toggle('narrow', 'narrow');
+    toggle('intro', 'no-intro', true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() !== 'h' || editor.hasFocus() || e.target.closest('input, textarea, [contenteditable="true"]')) return;
+      document.body.classList.toggle('clean');
+    });
+
+    // URL options: ?scene=slash&theme=dark&narrow&notitle&clean
+    const params = new URLSearchParams(location.search);
+    if (params.get('theme') === 'dark') { document.getElementById('theme').value = 'dark'; document.body.classList.add('dark'); }
+    if (params.has('narrow')) { document.body.classList.add('narrow'); document.getElementById('narrow').setAttribute('aria-pressed', 'true'); }
+    if (params.has('notitle')) { document.body.classList.add('no-intro'); document.getElementById('intro').setAttribute('aria-pressed', 'false'); }
+    if (params.has('clean')) document.body.classList.add('clean');
+    current = scenes[params.get('scene')] ? params.get('scene') : 'overview';
+    show(current);
+  </script>
+</body>
+</html>

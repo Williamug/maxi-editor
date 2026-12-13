@@ -65,7 +65,15 @@ npm test -- maxi-editor.test.js
 
 # Watch mode
 npm test -- --watch
+
+# Browser and accessibility tests (builds first; run `npx playwright install chromium` once)
+npm run test:e2e
+
+# One browser test file, with the browser visible
+npx playwright test e2e/ux.spec.js --headed
 ```
+
+Unit tests live in `src/__tests__/`. Behaviour that needs real layout, focus, input or clipboard, and every accessibility check, belongs in `e2e/`. UI changes must keep `e2e/a11y.spec.js` passing in both themes.
 
 ### 4. Commit Your Changes
 
