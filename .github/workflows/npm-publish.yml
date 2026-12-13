@@ -1,8 +1,12 @@
 name: Publish to npm
 
 # Runs when a GitHub release is published (not for drafts).
-# Needs an NPM_TOKEN repository secret: an npm "Automation" or granular
-# access token with permission to publish maxi-editor.
+#
+# Uses npm trusted publishing (OIDC), so no npm token is stored anywhere.
+# One-time setup on npmjs.com: package maxi-editor > Settings > Trusted
+# Publisher > GitHub Actions, with user "Williamug", repository
+# "maxi-editor" and workflow "npm-publish.yml". Provenance is added
+# automatically.
 
 on:
   release:
@@ -13,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # signed provenance statement linking the package to this build
+      id-token: write # lets npm verify this workflow (trusted publishing) and sign provenance
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +49,9 @@ jobs:
             exit 1
           fi
 
+      # Trusted publishing needs npm 11.5.1 or newer; Node 20 ships npm 10
+      - name: Update npm
+        run: npm install -g npm@latest
+
       - name: Publish
-        run: npm publish --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish
