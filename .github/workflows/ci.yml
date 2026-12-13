@@ -20,6 +20,8 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
+      - name: Check TypeScript types
+        run: npm run test:types
       - name: Build
         run: npm run build
       - name: Check dist is up to date
@@ -51,5 +53,48 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
+  php:
+    name: Laravel ${{ matrix.laravel }}, Livewire ${{ matrix.livewire }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { php: "8.2", laravel: "12", testbench: "10.*", livewire: "3" }
+          - { php: "8.4", laravel: "12", testbench: "10.*", livewire: "4" }
+          - { php: "8.4", laravel: "13", testbench: "11.*", livewire: "4" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, fileinfo
+          coverage: none
+      - name: Install dependencies
+        run: |
+          composer require --dev "orchestra/testbench:${{ matrix.testbench }}" "livewire/livewire:^${{ matrix.livewire }}.0" --no-update --no-interaction
+          composer update --prefer-dist --no-interaction --no-progress --with-all-dependencies
+      - name: Run tests
+        run: vendor/bin/phpunit
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Install Node dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Browser tests (Livewire, Blade forms, Alpine)
+        run: npx playwright test -c playwright.livewire.config.js
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: livewire-traces-laravel${{ matrix.laravel }}-livewire${{ matrix.livewire }}
           path: test-results/
           retention-days: 7

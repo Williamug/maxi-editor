@@ -5,3 +5,8 @@ coverage
 .DS_Store
 /test-results
 /playwright-report
+
+# Composer (Laravel package)
+/vendor
+/composer.lock
+/.phpunit.cache
