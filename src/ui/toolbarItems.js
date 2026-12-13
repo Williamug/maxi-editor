@@ -142,6 +142,7 @@ export function createBuiltInItems() {
 
     insertUnorderedList: { label: 'Bulleted list', icon: 'bulletList', group: 'list', command: 'insertUnorderedList', shortcut: 'Mod-Shift-8', isActive: (e) => isInList(e.state, e.schema.nodes.bullet_list) },
     insertOrderedList: { label: 'Numbered list', icon: 'orderedList', group: 'list', command: 'insertOrderedList', shortcut: 'Mod-Shift-7', isActive: (e) => isInList(e.state, e.schema.nodes.ordered_list) },
+    taskList: { label: 'Task list', icon: 'checkList', group: 'list', command: 'insertTaskList', shortcut: 'Mod-Shift-9', isActive: (e) => isInList(e.state, e.schema.nodes.task_list) },
     outdent: { label: 'Decrease indent', icon: 'outdent', group: 'list', command: 'outdent', shortcut: 'Mod-[', isEnabled: can('outdent') },
     indent: { label: 'Increase indent', icon: 'indent', group: 'list', command: 'indent', shortcut: 'Mod-]', isEnabled: can('indent') },
 
@@ -187,6 +188,8 @@ export const ITEM_ALIASES = {
   font: 'fontSelector',
   strike: 'strikethrough',
   bulletList: 'insertUnorderedList',
+  checklist: 'taskList',
+  todo: 'taskList',
   orderedList: 'insertOrderedList',
   quote: 'blockquote',
   divider: 'horizontalRule',

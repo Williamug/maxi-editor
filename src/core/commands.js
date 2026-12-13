@@ -9,7 +9,8 @@
 
 import { toggleMark } from 'prosemirror-commands';
 import { liftTarget, findWrapping, canJoin } from 'prosemirror-transform';
-import { wrapInList, liftListItem, sinkListItem } from 'prosemirror-schema-list';
+import { wrapInList, liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list';
+import { TextSelection } from 'prosemirror-state';
 import { ALIGNMENTS, MAX_INDENT, safeColor, safeFontFamily } from './schema.js';
 import { isSafeURL } from './Sanitizer.js';
 
@@ -98,12 +99,59 @@ export function currentAlign(state) {
  * @param {NodeType} listType
  * @returns {boolean}
  */
+const LIST_NAMES = ['bullet_list', 'ordered_list', 'task_list'];
+const ITEM_NAMES = ['list_item', 'task_item'];
+
+/** The innermost list item (bullet/numbered or task) around a position */
+export function findListItem($pos) {
+  const { nodes } = $pos.doc.type.schema;
+  return findParent($pos, ITEM_NAMES.map(n => nodes[n]));
+}
+
+const itemTypeFor = (listType) => listType.schema.nodes[listType.name === 'task_list' ? 'task_item' : 'list_item'];
+
+/** Enter in a list item: splits it (a new task starts unchecked) */
+export function splitAnyListItem(state, dispatch) {
+  const item = findListItem(state.selection.$from);
+  if (!item) return false;
+  const attrs = item.node.type.name === 'task_item' ? { checked: false } : null;
+  return splitListItem(item.node.type, attrs)(state, dispatch);
+}
+
+/** Nests the current list item (Tab) */
+export function sinkAnyListItem(state, dispatch) {
+  const item = findListItem(state.selection.$from);
+  return !!item && sinkListItem(item.node.type)(state, dispatch);
+}
+
+/** Un-nests the current list item (Shift-Tab) */
+export function liftAnyListItem(state, dispatch) {
+  const item = findListItem(state.selection.$from);
+  return !!item && liftListItem(item.node.type)(state, dispatch);
+}
+
+/** Checks or unchecks the task item at `pos` (or around the selection) */
+export function toggleTask(pos) {
+  return (state, dispatch) => {
+    let target;
+    if (typeof pos === 'number') {
+      const node = state.doc.nodeAt(pos);
+      target = node && node.type.name === 'task_item' ? { node, pos } : null;
+    } else {
+      target = findParent(state.selection.$from, state.schema.nodes.task_item);
+    }
+    if (!target) return false;
+    if (dispatch) dispatch(state.tr.setNodeMarkup(target.pos, null, { ...target.node.attrs, checked: !target.node.attrs.checked }));
+    return true;
+  };
+}
+
 export function isInList(state, listType) {
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
     const node = $from.node(depth);
     if (node.type === listType) return true;
-    if (node.type.name === 'bullet_list' || node.type.name === 'ordered_list') return false;
+    if (LIST_NAMES.includes(node.type.name)) return false;
   }
   return false;
 }
@@ -199,15 +247,13 @@ export function setAlign(align) {
 
 /** Indents list items (nest) or blocks (margin) */
 export function indent(state, dispatch) {
-  const item = state.schema.nodes.list_item;
-  if (findParent(state.selection.$from, item)) return sinkListItem(item)(state, dispatch);
+  if (findListItem(state.selection.$from)) return sinkAnyListItem(state, dispatch);
   return updateTextblocks(attrs => attrs.indent < MAX_INDENT ? { indent: attrs.indent + 1 } : null)(state, dispatch);
 }
 
 /** Outdents list items (un-nest) or blocks (margin) */
 export function outdent(state, dispatch) {
-  const item = state.schema.nodes.list_item;
-  if (findParent(state.selection.$from, item)) return liftListItem(item)(state, dispatch);
+  if (findListItem(state.selection.$from)) return liftAnyListItem(state, dispatch);
   return updateTextblocks(attrs => attrs.indent > 0 ? { indent: attrs.indent - 1 } : null)(state, dispatch);
 }
 
@@ -218,12 +264,26 @@ export function outdent(state, dispatch) {
 export function toggleList(listType) {
   return (state, dispatch) => {
     const { nodes } = state.schema;
-    if (isInList(state, listType)) return liftListItem(nodes.list_item)(state, dispatch);
+    if (isInList(state, listType)) return liftListItem(itemTypeFor(listType))(state, dispatch);
 
-    const otherType = listType === nodes.bullet_list ? nodes.ordered_list : nodes.bullet_list;
-    if (isInList(state, otherType)) {
-      const found = findParent(state.selection.$from, otherType);
-      if (dispatch) dispatch(joinAdjacentLists(state.tr.setNodeMarkup(found.pos, listType), listType));
+    // Inside another kind of list: convert that list in place
+    const lists = LIST_NAMES.map(n => nodes[n]);
+    const found = findParent(state.selection.$from, lists);
+    if (found) {
+      if (!dispatch) return true;
+      const { from, to } = state.selection;
+      const tr = state.tr;
+      const newItem = itemTypeFor(listType);
+      if (found.node.type.name !== 'task_list' && listType.name !== 'task_list') {
+        tr.setNodeMarkup(found.pos, listType);
+      } else {
+        // Item types differ: rebuild the list (sizes are unchanged, so positions stay valid)
+        const items = [];
+        found.node.forEach(child => items.push(newItem.create(newItem.name === 'task_item' ? { checked: false } : null, child.content)));
+        tr.replaceWith(found.pos, found.pos + found.node.nodeSize, listType.create(null, items));
+        tr.setSelection(TextSelection.create(tr.doc, from, to));
+      }
+      dispatch(joinAdjacentLists(tr, listType));
       return true;
     }
     return wrapInList(listType)(state, dispatch && ((tr) => dispatch(joinAdjacentLists(tr, listType))));
@@ -246,8 +306,18 @@ function joinAdjacentLists(tr, listType) {
 }
 
 export function insertHorizontalRule(state, dispatch) {
-  const hr = state.schema.nodes.horizontal_rule;
-  if (dispatch) dispatch(state.tr.replaceSelectionWith(hr.create()).scrollIntoView());
+  const { horizontal_rule: hr, paragraph } = state.schema.nodes;
+  if (dispatch) {
+    const tr = state.tr.replaceSelectionWith(hr.create());
+    // Continue in the block after the divider, adding an empty line if needed
+    if (!tr.selection.$from.parent.isTextblock || tr.selection.from !== tr.selection.to) {
+      const after = tr.selection.to;
+      const next = tr.doc.nodeAt(after);
+      if (!next || !next.isTextblock) tr.insert(after, paragraph.create());
+      tr.setSelection(TextSelection.create(tr.doc, after + 1));
+    }
+    dispatch(tr.scrollIntoView());
+  }
   return true;
 }
 

@@ -15,10 +15,12 @@ export class Toolbar {
   /**
    * @param {MaxiEditor} editor
    * @param {string[]} names - Toolbar config ('|' inserts a separator)
+   * @param {{className?: string, label?: string, overflow?: boolean}} options
    */
-  constructor(editor, names = []) {
+  constructor(editor, names = [], { className = 'maxi-toolbar', label = 'Formatting', overflow = true } = {}) {
     this.editor = editor;
     this.names = names;
+    this.options = { className, label, overflow };
     this.element = null;
     this.entries = [];          // { name, def, button } in display order
     this.buttons = new Map();   // name -> button (v2 compatibility)
@@ -31,9 +33,9 @@ export class Toolbar {
   /** Builds the toolbar DOM. Call after plugins have registered their items. */
   create() {
     const el = document.createElement('div');
-    el.className = 'maxi-toolbar';
+    el.className = this.options.className;
     el.setAttribute('role', 'toolbar');
-    el.setAttribute('aria-label', 'Formatting');
+    el.setAttribute('aria-label', this.options.label);
     this.element = el;
     this.menu = new Menu(this.editor, { label: 'Options' });
 
@@ -80,8 +82,10 @@ export class Toolbar {
     more.dataset.tip = 'More';
     more.innerHTML = icon('more');
     more.addEventListener('click', () => this._openMoreMenu());
-    el.appendChild(more);
-    this.moreButton = more;
+    if (this.options.overflow) {
+      el.appendChild(more);
+      this.moreButton = more;
+    }
 
     const firstButton = el.querySelector('.maxi-btn');
     if (firstButton) firstButton.tabIndex = 0;
@@ -92,7 +96,7 @@ export class Toolbar {
     });
     el.addEventListener('keydown', (e) => this._onKeyDown(e));
 
-    if (typeof ResizeObserver !== 'undefined') {
+    if (this.options.overflow && typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(() => this.scheduleOverflowCheck());
       this._resizeObserver.observe(el);
     }
@@ -228,7 +232,7 @@ export class Toolbar {
   /** Hides trailing items that do not fit and shows the "More" button */
   updateOverflow() {
     const el = this.element;
-    if (!el || !el.isConnected) return;
+    if (!el || !el.isConnected || !this.moreButton) return;
     this.entries.forEach(e => { e.button.hidden = false; });
     el.querySelectorAll('.maxi-sep').forEach(s => { s.hidden = false; });
     this.moreButton.hidden = true;

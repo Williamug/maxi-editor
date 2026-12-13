@@ -10,7 +10,7 @@ import { DOMParser as PMDOMParser, DOMSerializer } from 'prosemirror-model';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { keymap } from 'prosemirror-keymap';
 import { history, undo, redo, undoDepth, redoDepth, closeHistory } from 'prosemirror-history';
-import { splitListItem, sinkListItem, liftListItem } from 'prosemirror-schema-list';
+import { undoInputRule } from 'prosemirror-inputrules';
 import { dropCursor } from 'prosemirror-dropcursor';
 import { gapCursor } from 'prosemirror-gapcursor';
 
@@ -21,8 +21,13 @@ import { KeyboardHandler } from './KeyboardHandler.js';
 import {
   setBlock, setAlign, indent, outdent, toggleList, insertHorizontalRule,
   setTextColor, setHighlight, setFontFamily, clearFormatting, setLink, removeLink,
-  insertImage
+  insertImage, splitAnyListItem, sinkAnyListItem, liftAnyListItem, toggleTask
 } from './commands.js';
+import { buildInputRules } from './inputRules.js';
+import { BubbleMenu, DEFAULT_BUBBLE_ITEMS } from '../ui/BubbleMenu.js';
+import { SlashMenu, builtInSlashCommands } from '../ui/SlashMenu.js';
+import { imageControls } from '../ui/ImageControls.js';
+import { TaskItemView } from '../ui/TaskItemView.js';
 import { Toolbar } from '../ui/Toolbar.js';
 import { PopoverManager } from '../ui/Popover.js';
 import { createBuiltInItems } from '../ui/toolbarItems.js';
@@ -75,7 +80,12 @@ export class MaxiEditor {
       customShortcuts: {},
       pasteAsPlainText: false,
       colorPalette: null,
-      ariaLabel: 'Rich text editor'
+      ariaLabel: 'Rich text editor',
+      bubbleMenu: true,
+      slashCommands: true,
+      markdownShortcuts: true,
+      typography: true,
+      imageResize: true
     };
     // Explicit `undefined` values fall back to defaults instead of erasing them.
     const provided = Object.fromEntries(Object.entries(config).filter(([, v]) => v !== undefined));
@@ -87,6 +97,9 @@ export class MaxiEditor {
     this.commandRegistry = new CommandRegistry();
     this.sanitizer = new Sanitizer(this.config.sanitizerOptions || {});
     this.toolbarItems = new Map(Object.entries(createBuiltInItems()));
+    this.slashCommands = new Map();
+    this.bubbleMenu = null;
+    this.slashMenu = null;
     this.popovers = new PopoverManager(this);
     this.isFullscreen = false;
     this._listeners = new Map();
@@ -97,7 +110,16 @@ export class MaxiEditor {
     this._mount(element);
     this._createView();
     this._registerCoreCommands();
+    if (this.config.slashCommands !== false) {
+      builtInSlashCommands(this).forEach(item => this.registerSlashCommand(item));
+    }
     this._applyPlugins(this.config.plugins || []);
+
+    // Created after the plugins so their items (link, colours) are available
+    if (this.config.bubbleMenu !== false) {
+      this.bubbleMenu = new BubbleMenu(this, Array.isArray(this.config.bubbleMenu) ? this.config.bubbleMenu : DEFAULT_BUBBLE_ITEMS);
+      this.addProseMirrorPlugin(this.bubbleMenu.plugin());
+    }
 
     if (this.config.toolbar && this.config.toolbar.length) {
       this.toolbar = new Toolbar(this, this.config.toolbar);
@@ -160,10 +182,16 @@ export class MaxiEditor {
 
     this.keyboardHandler = new KeyboardHandler(this, this.config.customShortcuts, this.config.keyboardShortcuts !== false);
 
+    // The slash menu goes first so it sees Enter/Tab/arrows before other keymaps
+    if (this.config.slashCommands !== false) this.slashMenu = new SlashMenu(this);
+
     const plugins = [
+      ...(this.slashMenu ? [this.slashMenu.plugin()] : []),
       this.keyboardHandler.plugin(),
+      // Backspace right after a Markdown shortcut restores the typed text
+      keymap({ Backspace: undoInputRule }),
       keymap({
-        Enter: splitListItem(nodes.list_item),
+        Enter: splitAnyListItem,
         'Shift-Enter': (state, dispatch) => {
           if (dispatch) dispatch(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
           return true;
@@ -194,6 +222,14 @@ export class MaxiEditor {
       this._placeholderPlugin(),
       this._eventsPlugin()
     ];
+    if (this.config.markdownShortcuts !== false || this.config.typography !== false) {
+      plugins.push(buildInputRules(this.schema, {
+        headingLevels: this.config.headingLevels,
+        typography: this.config.typography !== false,
+        markdown: this.config.markdownShortcuts !== false
+      }));
+    }
+    if (this.config.imageResize !== false) plugins.push(imageControls(this));
 
     const state = EditorState.create({
       doc: this._parse(this._initialContent),
@@ -211,6 +247,9 @@ export class MaxiEditor {
         spellcheck: String(!!this.config.spellcheck)
       },
       dispatchTransaction: (tr) => this._dispatch(tr),
+      nodeViews: {
+        task_item: (node, view, getPos) => new TaskItemView(node, view, getPos)
+      },
       transformPastedHTML: (html) => (this.config.sanitize ? this.sanitizer.sanitize(html) : html),
       handlePaste: (view, event) => {
         if (!this.config.pasteAsPlainText || !event.clipboardData) return false;
@@ -311,8 +350,10 @@ export class MaxiEditor {
     reg('insertOrderedList', pm(toggleList(nodes.ordered_list)));
     reg('indent', pm(indent));
     reg('outdent', pm(outdent));
-    reg('listIndent', () => this.run(sinkListItem(nodes.list_item), { focus: false }));
-    reg('listOutdent', () => this.run(liftListItem(nodes.list_item), { focus: false }));
+    reg('listIndent', () => this.run(sinkAnyListItem, { focus: false }));
+    reg('listOutdent', () => this.run(liftAnyListItem, { focus: false }));
+    reg('insertTaskList', pm(toggleList(nodes.task_list)));
+    reg('toggleTask', (pos) => this.run(toggleTask(typeof pos === 'number' ? pos : undefined)));
 
     reg('formatBlock', (value) => this.run(setBlock(value)));
     reg('paragraph', pm(setBlock('p')));
@@ -409,6 +450,16 @@ export class MaxiEditor {
   }
 
   /**
+   * Adds an entry to the slash ("/") menu
+   * @param {{id: string, label: string, hint?: string, icon?: string, keywords?: string[],
+   *          group?: string, command?: string, value?: any, run?: (editor) => void}} item
+   */
+  registerSlashCommand(item) {
+    if (!item || !item.id || !item.label) throw new Error('MaxiEditor: slash commands need an id and a label');
+    this.slashCommands.set(item.id, item);
+  }
+
+  /**
    * Adds a ProseMirror plugin to the running editor
    * @param {Plugin} plugin
    */
@@ -500,7 +551,8 @@ export class MaxiEditor {
     const doc = this.view.state.doc;
     if (doc.childCount !== 1) return false;
     const first = doc.firstChild;
-    return first.isTextblock && first.content.size === 0;
+    // An empty heading or code block still says something about the content
+    return first.type === this.schema.nodes.paragraph && first.content.size === 0;
   }
 
   /**
@@ -727,6 +779,8 @@ export class MaxiEditor {
     if (this.isFullscreen) document.documentElement.classList.remove('maxi-has-fullscreen');
     if (this._mediaQuery) this._mediaQuery.removeEventListener('change', this._onSchemeChange);
     this.popovers.destroy();
+    if (this.bubbleMenu) this.bubbleMenu.destroy();
+    if (this.slashMenu) this.slashMenu.destroy();
     if (this.toolbar) this.toolbar.destroy();
     this.keyboardHandler.destroy();
     this.view.destroy();

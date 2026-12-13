@@ -193,6 +193,11 @@ export class TablePlugin {
       }
     });
 
+    editor.registerSlashCommand({
+      id: 'table', label: 'Table', hint: '3 × 3 table with a header row', icon: 'table', group: 'Insert',
+      keywords: ['grid', 'rows', 'columns'], command: 'insertTable', value: { rows: 3, cols: 3 }
+    });
+
     editor.addProseMirrorPlugin(columnResizing());
     editor.addProseMirrorPlugin(tableEditing());
     editor.addProseMirrorPlugin(keymap({

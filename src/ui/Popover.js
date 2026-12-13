@@ -12,9 +12,9 @@ import { escapeHTML } from '../core/Sanitizer.js';
  * Positions `el` next to `rect`, flipping and clamping to stay on screen.
  * @param {HTMLElement} el
  * @param {DOMRect|{left:number,top:number,right:number,bottom:number,width:number,height:number}} rect
- * @param {{placement?: 'top'|'bottom', align?: 'start'|'center'|'end', gap?: number}} options
+ * @param {{placement?: 'top'|'bottom', align?: 'start'|'center'|'end', gap?: number, minTop?: number}} options
  */
-export function placeFloating(el, rect, { placement = 'bottom', align = 'start', gap = 6 } = {}) {
+export function placeFloating(el, rect, { placement = 'bottom', align = 'start', gap = 6, minTop = 8 } = {}) {
   el.style.left = '0px';
   el.style.top = '0px';
   const w = el.offsetWidth;
@@ -25,7 +25,8 @@ export function placeFloating(el, rect, { placement = 'bottom', align = 'start',
   if (align === 'center') left = rect.left + rect.width / 2 - w / 2;
   if (align === 'end') left = rect.right - w;
   let top = placement === 'top' ? rect.top - h - gap : rect.bottom + gap;
-  if (placement === 'top' && top < 8) top = rect.bottom + gap;
+  // `minTop` keeps a top-placed element from covering something above (e.g. a sticky toolbar)
+  if (placement === 'top' && top < Math.max(8, minTop)) top = rect.bottom + gap;
   if (placement === 'bottom' && top + h > vh - 8 && rect.top - h - gap >= 8) top = rect.top - h - gap;
   left = Math.min(Math.max(8, left), Math.max(8, vw - w - 8));
   el.style.left = `${Math.round(left)}px`;

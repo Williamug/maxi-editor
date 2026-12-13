@@ -12,7 +12,7 @@ module.exports = {
     ...common.output,
     clean: true
   },
-  // ProseMirror makes up most of the bundle (~110 KB gzipped in total)
+  // ProseMirror makes up most of the bundle (~120 KB gzipped in total)
   performance: {
     maxAssetSize: 420 * 1024,
     maxEntrypointSize: 460 * 1024

@@ -317,7 +317,29 @@ const baseSchema = new Schema({ nodes, marks });
 
 const withLists = addListNodes(baseSchema.spec.nodes, 'paragraph block*', 'block');
 
-const withTables = withLists.append(tableNodes({
+// Checklists: <ul data-type="taskList"><li data-checked="true"><p>…</p></li></ul>
+const withTasks = withLists.append({
+  task_list: {
+    content: 'task_item+',
+    group: 'block',
+    parseDOM: [{ tag: 'ul[data-type="taskList"]', priority: 60 }],
+    toDOM: () => ['ul', { 'data-type': 'taskList' }, 0]
+  },
+  task_item: {
+    content: 'paragraph block*',
+    defining: true,
+    attrs: { checked: { default: false } },
+    parseDOM: [{
+      tag: 'li',
+      context: 'task_list/',
+      priority: 60,
+      getAttrs: (dom) => ({ checked: dom.getAttribute('data-checked') === 'true' })
+    }],
+    toDOM: (node) => ['li', { 'data-checked': String(!!node.attrs.checked) }, 0]
+  }
+});
+
+const withTables = withTasks.append(tableNodes({
   tableGroup: 'block',
   cellContent: 'block+',
   cellAttributes: {

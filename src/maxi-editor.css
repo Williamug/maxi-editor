@@ -228,6 +228,45 @@ html.maxi-has-fullscreen { overflow: hidden; }
   color: var(--maxi-text-muted); opacity: .75;
 }
 
+/* "Type / for commands" on the empty line being edited */
+.maxi-content.ProseMirror-focused .maxi-slash-hint::before {
+  content: "Type \2018/\2019  for commands";
+  float: left; height: 0; pointer-events: none;
+  color: var(--maxi-text-muted); opacity: .6;
+}
+
+/* Task lists */
+.maxi-content ul[data-type="taskList"] { list-style: none; padding-left: .2em; }
+.maxi-content li.maxi-task { display: flex; align-items: flex-start; gap: .55em; }
+.maxi-task-check { flex: none; display: inline-flex; align-items: center; height: 1.7em; cursor: pointer; user-select: none; }
+.maxi-task-check input {
+  appearance: none; -webkit-appearance: none; margin: 0; cursor: pointer;
+  width: 1.05em; height: 1.05em; border-radius: 4px;
+  border: 1.5px solid var(--maxi-border-strong); background: var(--maxi-surface);
+  transition: background .12s, border-color .12s;
+}
+.maxi-task-check input:checked {
+  border-color: var(--maxi-accent);
+  background: var(--maxi-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/75% no-repeat;
+}
+.maxi-task-check input:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 2px; }
+.maxi-task-content { flex: 1; min-width: 0; }
+.maxi-content li.maxi-task[data-checked="true"] > .maxi-task-content { color: var(--maxi-text-muted); text-decoration: line-through; }
+
+/* Images: selection outline and resize handle */
+.maxi-content .maxi-image { position: relative; display: inline-block; max-width: 100%; line-height: 0; vertical-align: bottom; }
+.maxi-content .maxi-image img { display: block; }
+.maxi-content .maxi-image.ProseMirror-selectednode { outline: none; }
+.maxi-content .maxi-image.ProseMirror-selectednode img { outline: 3px solid var(--maxi-accent); outline-offset: 2px; }
+.maxi-image-handle {
+  position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; display: none;
+  border-radius: 3px; border: 2px solid var(--maxi-surface); background: var(--maxi-accent);
+  box-shadow: var(--maxi-shadow-sm); cursor: nwse-resize;
+}
+.maxi-content.ProseMirror[contenteditable="true"] .maxi-image.ProseMirror-selectednode .maxi-image-handle,
+.maxi-content .maxi-image.is-resizing .maxi-image-handle { display: block; }
+.maxi-content .maxi-image.is-resizing img { opacity: .85; }
+
 /* Tables (prosemirror-tables) */
 .maxi-content .tableWrapper { overflow-x: auto; margin: 1.2em 0; }
 .maxi-content table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; font-size: .94em; overflow: hidden; }
@@ -346,6 +385,27 @@ html.maxi-has-fullscreen { overflow: hidden; }
 .maxi-root .maxi-btn-text .maxi-icon { width: 15px; height: 15px; }
 .maxi-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--maxi-text-muted); cursor: pointer; }
 .maxi-check input { margin: 0; accent-color: var(--maxi-accent); }
+
+/* Floating formatting toolbar */
+.maxi-bubble { padding: 4px; }
+.maxi-bubble-bar { display: flex; align-items: center; gap: 2px; }
+.maxi-bubble-bar .maxi-sep { height: 18px; margin: 0 3px; }
+.maxi-root .maxi-bubble-bar .maxi-btn { min-width: 30px; height: 30px; }
+
+/* Slash menu */
+.maxi-slash { width: 280px; }
+.maxi-slash .maxi-menu-item { padding: 6px 8px; }
+
+/* Image toolbar */
+.maxi-image-bar { display: flex; align-items: center; gap: 2px; padding: 4px; }
+.maxi-image-bar .maxi-sep { height: 18px; margin: 0 3px; }
+.maxi-root .maxi-image-bar .maxi-btn { min-width: 30px; height: 30px; font-weight: 600; }
+.maxi-root .maxi-image-bar .maxi-btn.is-danger { color: var(--maxi-danger); }
+.maxi-root .maxi-image-bar .maxi-btn .maxi-icon { width: 16px; height: 16px; }
+.maxi-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; }
+.maxi-alt-form { display: flex; gap: 6px; margin: 0; width: min(320px, 90vw); }
+.maxi-alt-form .maxi-input { height: 30px; }
+.maxi-alt-form .maxi-btn-primary { height: 30px; }
 
 /* Link editor and preview */
 .maxi-link-editor { padding: 8px; width: min(400px, 94vw); }

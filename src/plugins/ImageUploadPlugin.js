@@ -183,6 +183,11 @@ export class ImageUploadPlugin {
     editor.registerCommand('insertImage', handler);
     editor.registerCommand('image', handler);
 
+    editor.registerSlashCommand({
+      id: 'image', label: 'Image', hint: 'Upload from your computer', icon: 'image', group: 'Insert',
+      keywords: ['picture', 'photo', 'upload'], command: 'insertImage'
+    });
+
     editor.registerToolbarItem('insertImage', {
       label: 'Image',
       icon: 'image',

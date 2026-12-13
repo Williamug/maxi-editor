@@ -16,6 +16,7 @@ import { icon } from '../ui/icons.js';
 import { escapeHTML, isSafeURL } from '../core/Sanitizer.js';
 import { isMarkActive, getMarkAttrs, linkRange } from '../core/commands.js';
 import { selectionRect } from './shared.js';
+import { inputRules, InputRule } from 'prosemirror-inputrules';
 
 const previewKey = new PluginKey('maxiLinkPreview');
 
@@ -30,6 +31,31 @@ export function normalizeURL(url) {
   if (/^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(value)) return `mailto:${value}`;
   if (/^(www\.)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?$/i.test(value) && !/^[a-z][a-z0-9+.-]*:/i.test(value)) return `https://${value}`;
   return value;
+}
+
+const URL_ONLY = /^(?:https?:\/\/|mailto:|www\.)\S+$/i;
+
+/** Trailing punctuation is usually not part of a typed URL ("see example.com.") */
+function trimURL(url) {
+  return url.replace(/[.,;:!?'"]+$/, '').replace(/\)+$/, (m) => (url.includes('(') ? m : ''));
+}
+
+/**
+ * Typing a space after a URL links it
+ * @param {MarkType} linkType
+ */
+export function autolinkRule(linkType) {
+  return new InputRule(/(?:^|\s)((?:https?:\/\/|www\.)[^\s]+)\s$/i, (state, match, start, end) => {
+    const url = trimURL(match[1]);
+    const href = normalizeURL(url);
+    if (!url || !isSafeURL(href)) return null;
+    const lead = match[0].length - match[1].length - 1;
+    const from = start + lead;
+    const to = from + url.length;
+    const $from = state.doc.resolve(from);
+    if (!$from.parent.type.allowsMarkType(linkType) || state.doc.rangeHasMark(from, to, linkType)) return null;
+    return state.tr.addMark(from, to, linkType.create({ href })).insertText(match[0].slice(-1), end);
+  }, { inCodeMark: false });
 }
 
 class LinkEditor {
@@ -192,12 +218,35 @@ export class InsertLinkPlugin {
       isActive: (ed) => isMarkActive(ed.state, ed.schema.marks.link)
     });
 
+    const linkType = editor.schema.marks.link;
+    if (editor.config.autolink !== false) {
+      editor.addProseMirrorPlugin(inputRules({ rules: [autolinkRule(linkType)] }));
+    }
+
     editor.addProseMirrorPlugin(new Plugin({
       key: previewKey,
       view: () => ({
         update: (view) => linkEditor.updatePreview(view)
       }),
       props: {
+        // Pasting a URL over selected text links it; pasting a bare URL inserts a link
+        handlePaste(view, event) {
+          if (!event.clipboardData || editor.isReadOnly()) return false;
+          const text = event.clipboardData.getData('text/plain').trim();
+          if (!URL_ONLY.test(text)) return false;
+          const href = normalizeURL(text);
+          if (!isSafeURL(href)) return false;
+          const { state } = view;
+          const { from, to, empty, $from } = state.selection;
+          if ($from.parent.type.spec.code) return false;
+          const mark = linkType.create({ href });
+          if (empty) {
+            view.dispatch(state.tr.replaceSelectionWith(state.schema.text(text, [mark]), false).scrollIntoView());
+          } else {
+            view.dispatch(state.tr.removeMark(from, to, linkType).addMark(from, to, mark));
+          }
+          return true;
+        },
         handleDOMEvents: {
           blur: () => {
             // Delay so clicks on the preview buttons still register

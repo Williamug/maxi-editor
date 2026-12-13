@@ -31,6 +31,7 @@ const DEFAULT_SHORTCUTS = [
   ['Mod-Shift-j', 'justifyFull', 'Justify'],
   ['Mod-Shift-7', 'insertOrderedList', 'Numbered list'],
   ['Mod-Shift-8', 'insertUnorderedList', 'Bulleted list'],
+  ['Mod-Shift-9', 'insertTaskList', 'Task list'],
   ['Mod-Shift-b', 'blockquote', 'Quote'],
   ['Mod-Alt-0', 'paragraph', 'Normal text'],
   ['Mod-Alt-1', 'heading1', 'Heading 1'],
