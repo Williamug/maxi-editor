@@ -4,7 +4,8 @@
  */
 
 import { Modal } from '../ui/Modal.js';
-import { isValidFileType, isValidFileSize } from '../utils/validation.js';
+import { isValidFileType, isValidFileSize, validateNumberInRange } from '../utils/validation.js';
+import { escapeHTML } from '../core/Sanitizer.js';
 
 export class ImageUploadPlugin {
   static init(editor) {
@@ -66,7 +67,7 @@ export class ImageUploadPlugin {
     const showImagePreview = (imgSrc, fileName) => {
       const modalContent = `
         <div class="maxi-image-preview">
-          <img src="${imgSrc}" alt="Preview" style="max-width: 100%; max-height: 400px; display: block; margin: 0 auto;" />
+          <img src="${escapeHTML(imgSrc)}" alt="Preview" style="max-width: 100%; max-height: 400px; display: block; margin: 0 auto;" />
           <div class="maxi-form-group" style="margin-top: 20px;">
             <label for="image-alt">Alt Text (for accessibility):</label>
             <input
@@ -74,7 +75,7 @@ export class ImageUploadPlugin {
               id="image-alt"
               class="maxi-input"
               placeholder="Describe the image..."
-              value="${fileName.replace(/\.[^/.]+$/, '')}"
+              value="${escapeHTML(fileName.replace(/\.[^/.]+$/, ''))}"
             />
           </div>
           <div class="maxi-form-group">
@@ -174,8 +175,12 @@ export class ImageUploadPlugin {
      * @param {string} width - Width value
      */
     const insertImage = (imgSrc, altText, width) => {
-      const widthAttr = width ? ` width="${width}"` : '';
-      const imgHTML = `<img src="${imgSrc}" alt="${altText}"${widthAttr} style="max-width: 100%; height: auto;" /><p>&nbsp;</p>`;
+      const safeWidth = validateNumberInRange(width, 1, 10000);
+      const widthAttr = safeWidth ? ` width="${safeWidth}"` : '';
+      let imgHTML = `<img src="${escapeHTML(imgSrc)}" alt="${escapeHTML(altText)}"${widthAttr} style="max-width: 100%; height: auto;" /><p>&nbsp;</p>`;
+      if (editor.config.sanitize) {
+        imgHTML = editor.sanitizer.sanitize(imgHTML);
+      }
 
       try {
         document.execCommand('insertHTML', false, imgHTML);

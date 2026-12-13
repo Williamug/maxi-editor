@@ -3,6 +3,13 @@
  * Reusable modal dialog
  */
 
+import { escapeHTML } from '../core/Sanitizer.js';
+
+/**
+ * Note: `title` and button `text` are treated as plain text and escaped.
+ * `content` is trusted HTML supplied by the caller; escape any user-provided
+ * values with `escapeHTML` before interpolating them into it.
+ */
 export class Modal {
   constructor(options = {}) {
     this.title = options.title || '';
@@ -33,8 +40,8 @@ export class Modal {
     if (this.buttons && this.buttons.length > 0) {
       // Custom buttons
       this.buttons.forEach((btn, index) => {
-        const className = btn.className || 'maxi-modal-btn';
-        footerHTML += `<button type="button" class="${className}" data-btn-index="${index}">${btn.text}</button>`;
+        const className = escapeHTML(btn.className || 'maxi-modal-btn');
+        footerHTML += `<button type="button" class="${className}" data-btn-index="${index}">${escapeHTML(btn.text)}</button>`;
       });
     } else {
       // Default buttons
@@ -47,7 +54,7 @@ export class Modal {
     this.element.innerHTML = `
       <div class="maxi-modal-overlay"></div>
       <div class="maxi-modal-content">
-        ${this.title ? `<h3 class="maxi-modal-title">${this.title}</h3>` : ''}
+        ${this.title ? `<h3 class="maxi-modal-title">${escapeHTML(this.title)}</h3>` : ''}
         <div class="maxi-modal-body">${this.content}</div>
         <div class="maxi-modal-footer">
           ${footerHTML}

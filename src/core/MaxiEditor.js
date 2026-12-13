@@ -19,26 +19,32 @@ export class MaxiEditor {
    */
   constructor(element, config = {}) {
     this.element = element;
-    this.config = {
-      toolbar: config.toolbar || ['bold', 'italic', 'underline'],
-      height: config.height || '200px',
-      width: config.width || 'auto',
-      placeholder: config.placeholder || 'Start typing...',
-      plugins: config.plugins || [],
-      maxHistorySize: config.maxHistorySize || 100,
-      sanitize: config.sanitize !== false, // Default true
-      colorPalette: config.colorPalette || [
+    const defaults = {
+      toolbar: ['bold', 'italic', 'underline'],
+      height: '200px',
+      width: 'auto',
+      placeholder: 'Start typing...',
+      plugins: [],
+      maxHistorySize: 100,
+      sanitize: true,
+      colorPalette: [
         '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff',
         '#ffeb3b', '#ff9800', '#f44336', '#e91e63', '#9c27b0',
         '#673ab7', '#3f51b5', '#2196f3', '#00bcd4', '#009688',
         '#4caf50', '#8bc34a', '#cddc39', '#ffc107', '#ff5722'
-      ],
-      ...config
+      ]
     };
+    // Explicit `undefined` values fall back to defaults instead of erasing them.
+    const provided = Object.fromEntries(
+      Object.entries(config).filter(([, value]) => value !== undefined)
+    );
+    this.config = { ...defaults, ...provided };
+    // Sanitization is opt-out only: nothing but an explicit `false` disables it.
+    this.config.sanitize = config.sanitize !== false;
 
     // Initialize core components
     this.commandRegistry = new CommandRegistry();
-    this.sanitizer = new Sanitizer();
+    this.sanitizer = new Sanitizer(this.config.sanitizerOptions || {});
     this.history = null;
     this.toolbar = null;
     this.keyboardHandler = null;

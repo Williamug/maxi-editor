@@ -6,6 +6,7 @@
 import { Modal } from '../ui/Modal.js';
 import { isValidURL } from '../utils/validation.js';
 import { Selection } from '../core/Selection.js';
+import { escapeHTML } from '../core/Sanitizer.js';
 
 export class InsertLinkPlugin {
   static init(editor) {
@@ -23,7 +24,7 @@ export class InsertLinkPlugin {
           <label for="link-url">URL:</label>
           <input type="url" id="link-url" value="https://" placeholder="https://example.com" />
           <label for="link-text">Link Text:</label>
-          <input type="text" id="link-text" value="${selectedText}" />
+          <input type="text" id="link-text" value="${escapeHTML(selectedText)}" />
           <label for="link-title">Title (optional):</label>
           <input type="text" id="link-title" placeholder="Link title" />
           <label>
