@@ -1,3 +1,7 @@
-index.html
+/index.html
 node_modules
 .vscode
+coverage
+.DS_Store
+/test-results
+/playwright-report

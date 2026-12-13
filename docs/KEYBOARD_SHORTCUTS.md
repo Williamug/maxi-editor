@@ -1,273 +1,98 @@
-# Keyboard Shortcuts Guide
-
-MaxiEditor supports a comprehensive set of keyboard shortcuts for efficient text editing.
-
-## Default Shortcuts
-
-### Formatting
-
-| Shortcut | Command | Description |
-|----------|---------|-------------|
-| `Ctrl+B` | Bold | Toggle bold formatting |
-| `Ctrl+I` | Italic | Toggle italic formatting |
-| `Ctrl+U` | Underline | Toggle underline formatting |
-
-### Undo/Redo
-
-| Shortcut | Command | Description |
-|----------|---------|-------------|
-| `Ctrl+Z` | Undo | Undo last action |
-| `Ctrl+Shift+Z` | Redo | Redo last undone action |
-| `Ctrl+Y` | Redo | Redo (alternative) |
-
-### Links
-
-| Shortcut | Command | Description |
-|----------|---------|-------------|
-| `Ctrl+K` | Insert Link | Open link insertion dialog |
-
-### Alignment
-
-| Shortcut | Command | Description |
-|----------|---------|-------------|
-| `Ctrl+Shift+L` | Align Left | Align text to the left |
-| `Ctrl+Shift+E` | Align Center | Center align text |
-| `Ctrl+Shift+R` | Align Right | Align text to the right |
-
-### Lists
-
-| Shortcut | Command | Description |
-|----------|---------|-------------|
-| `Ctrl+Shift+7` | Ordered List | Create numbered list |
-| `Ctrl+Shift+8` | Unordered List | Create bullet list |
-
-### Indentation
-
-| Shortcut | Command | Description |
-|----------|---------|-------------|
-| `Tab` | Indent | Increase indentation |
-| `Shift+Tab` | Outdent | Decrease indentation |
-
-## Mac Compatibility
-
-On Mac, `Ctrl` can be replaced with `Cmd` (⌘):
-- `Cmd+B` for bold
-- `Cmd+I` for italic
-- `Cmd+Z` for undo
-- etc.
-
-The keyboard handler automatically maps `Cmd` to `Ctrl` for cross-platform compatibility.
-
-## Configuration
-
-### Enable/Disable Shortcuts
-
-```javascript
-// Disable all keyboard shortcuts
-const editor = MaxiEditor.set('#editor', {
-  keyboardShortcuts: false
-});
-```
-
-### Custom Shortcuts
-
-```javascript
-const editor = MaxiEditor.set('#editor', {
-  customShortcuts: {
-    'Ctrl+Shift+H': 'highlight',      // Custom highlight shortcut
-    'Ctrl+Shift+T': 'insertTable',    // Custom table shortcut
-    'Ctrl+Alt+L': 'removeLink'        // Custom remove link shortcut
-  }
-});
-```
-
-### Programmatic Access
-
-```javascript
-// Get all registered shortcuts
-const shortcuts = editor.keyboardHandler.getShortcuts();
-console.log(shortcuts);
-// [
-//   { key: 'Ctrl+B', command: 'bold', description: 'Toggle bold' },
-//   { key: 'Ctrl+I', command: 'italic', description: 'Toggle italic' },
-//   ...
-// ]
-
-// Get shortcuts for a specific command
-const boldShortcuts = editor.keyboardHandler.getShortcutsForCommand('bold');
-console.log(boldShortcuts); // ['Ctrl+B']
-
-// Check if a shortcut is registered
-const hasShortcut = editor.keyboardHandler.hasShortcut('Ctrl+B');
-console.log(hasShortcut); // true
-
-// Register a new shortcut
-editor.keyboardHandler.register('Ctrl+Shift+S', 'strikethrough', 'Toggle strikethrough');
-
-// Unregister a shortcut
-editor.keyboardHandler.unregister('Ctrl+B');
-
-// Temporarily disable shortcuts
-editor.keyboardHandler.disable();
-
-// Re-enable shortcuts
-editor.keyboardHandler.enable();
-```
-
-## Advanced Usage
-
-### Override Default Shortcuts
-
-```javascript
-const editor = MaxiEditor.set('#editor', {
-  keyboardShortcuts: false, // Disable defaults
-  customShortcuts: {
-    // Define only the shortcuts you want
-    'Ctrl+B': 'bold',
-    'Ctrl+I': 'italic'
-  }
-});
-
-// Then manually initialize with custom shortcuts
-editor.keyboardHandler = new KeyboardHandler(editor, {
-  'Ctrl+B': 'bold',
-  'Ctrl+I': 'italic'
-});
-```
-
-### Context-Aware Shortcuts
-
-```javascript
-// Register a shortcut that checks context
-editor.keyboardHandler.register('Ctrl+Enter', 'submitForm', 'Submit form');
-
-editor.registerCommand('submitForm', () => {
-  const form = editor.element.closest('form');
-  if (form) {
-    form.submit();
-  }
-});
-```
-
-### Multiple Shortcuts for Same Command
-
-```javascript
-// Both Ctrl+Z and Ctrl+U will undo
-editor.keyboardHandler.register('Ctrl+Z', 'undo');
-editor.keyboardHandler.register('Ctrl+U', 'undo'); // Alternative
-```
-
-## Accessibility
-
-Keyboard shortcuts improve accessibility by allowing users to:
-- Navigate and format text without a mouse
-- Use screen readers more effectively
-- Work faster with familiar shortcuts
-
-### Screen Reader Announcements
-
-When using keyboard shortcuts, the editor maintains focus and announces changes through ARIA attributes on the toolbar buttons.
-
-## Best Practices
-
-1. **Don't Override Browser Shortcuts**
-   - Avoid `Ctrl+S` (save), `Ctrl+P` (print), `Ctrl+F` (find)
-   - These are reserved by the browser
-
-2. **Use Standard Shortcuts**
-   - `Ctrl+B` for bold (not `Ctrl+Shift+B`)
-   - `Ctrl+I` for italic
-   - `Ctrl+Z` for undo
-   - Users expect these conventions
-
-3. **Document Custom Shortcuts**
-   - If you add custom shortcuts, document them for users
-   - Consider adding a help dialog showing available shortcuts
-
-4. **Test on Multiple Platforms**
-   - Test on Windows, Mac, and Linux
-   - Ensure `Cmd` works on Mac
-
-## Troubleshooting
-
-### Shortcuts Not Working
-
-1. **Check if shortcuts are enabled:**
-   ```javascript
-   console.log(editor.config.keyboardShortcuts); // Should not be false
-   ```
-
-2. **Check if command exists:**
-   ```javascript
-   console.log(editor.commandRegistry.has('bold')); // Should be true
-   ```
-
-3. **Check browser console for errors**
-
-### Conflicts with Other Libraries
-
-If another library is capturing keyboard events:
-
-```javascript
-// Disable other library's shortcuts
-otherLibrary.disableShortcuts();
-
-// Or use event.stopPropagation() in your shortcuts
-```
-
-### Mac Cmd Key Not Working
-
-The keyboard handler automatically maps `Cmd` to `Ctrl`. If it's not working:
-
-1. Check browser console for errors
-2. Ensure you're using the latest version
-3. Try using `Ctrl` instead of `Cmd` in configuration
-
-## Examples
-
-### Basic Usage
-
-```javascript
-const editor = MaxiEditor.set('#editor', {
-  toolbar: ['bold', 'italic', 'underline'],
-  // Keyboard shortcuts enabled by default
-});
-
-// Use Ctrl+B to toggle bold
-// Use Ctrl+I to toggle italic
-// Use Ctrl+Z to undo
-```
-
-### Custom Shortcuts Only
-
-```javascript
-const editor = MaxiEditor.set('#editor', {
-  keyboardShortcuts: false,
-  customShortcuts: {
-    'Alt+B': 'bold',
-    'Alt+I': 'italic',
-    'Alt+Z': 'undo'
-  }
-});
-```
-
-### Add Shortcuts to Custom Commands
-
-```javascript
+# Keyboard shortcuts
+
+`Mod` is **⌘ Cmd** on macOS and **Ctrl** on Windows and Linux. Tooltips in the toolbar show each shortcut in your platform's notation.
+
+A shortcut only works when its command is available: for example `Mod+K` needs `InsertLinkPlugin`.
+
+## Text
+
+| Shortcut | Action |
+| --- | --- |
+| `Mod+B` | Bold |
+| `Mod+I` | Italic |
+| `Mod+U` | Underline |
+| `Mod+Shift+X` | Strikethrough |
+| `Mod+E` | Inline code |
+| `Mod+K` | Add or edit a link (`InsertLinkPlugin`) |
+
+## Blocks
+
+| Shortcut | Action |
+| --- | --- |
+| `Mod+Alt+0` | Normal text |
+| `Mod+Alt+1` … `Mod+Alt+3` | Heading 1–3 |
+| `Mod+Alt+C` | Code block |
+| `Mod+Shift+B` | Quote |
+| `Mod+Shift+7` | Numbered list |
+| `Mod+Shift+8` | Bulleted list |
+| `Mod+Shift+9` | Task list |
+| `Mod+]` / `Mod+[` | Increase / decrease indent |
+| `Mod+Shift+L` / `E` / `R` / `J` | Align left / center / right / justify |
+
+## Markdown shortcuts
+
+Type these at the start of a line (block) or around text (inline). Press Backspace straight away to undo the conversion. Turn them off with `markdownShortcuts: false`.
+
+| Type | Result |
+| --- | --- |
+| `# ` … `###### ` | Heading 1–6 (limited by `headingLevels`) |
+| `> ` | Quote |
+| `- `, `* ` or `+ ` | Bulleted list |
+| `1. ` | Numbered list (starts at the number typed) |
+| `[ ] ` / `[x] ` | Task list item, unchecked / checked |
+| ```` ``` ```` | Code block |
+| `---` | Divider |
+| `**bold**` or `__bold__` | **bold** |
+| `*italic*` or `_italic_` | *italic* |
+| `` `code` `` | `code` |
+| `~~strike~~` | ~~strike~~ |
+| `--` / `...` | — / … (`typography: false` turns these off) |
+
+## Slash commands
+
+Type `/` at the start of a line or after a space to open the insert menu. Keep typing to filter, use `↑`/`↓` to choose, and `Enter` or `Tab` to insert. `Escape` closes the menu.
+
+## Editing
+
+| Shortcut | Action |
+| --- | --- |
+| `Mod+Z` | Undo |
+| `Mod+Shift+Z` or `Mod+Y` | Redo |
+| `Shift+Enter` | Line break inside a paragraph |
+| `Tab` / `Shift+Tab` | In a list: nest / un-nest the item. In a table: next / previous cell |
+| `Escape` | Close a menu, popover or the floating toolbar; leave full screen |
+
+Outside lists and tables, `Tab` is not captured, so keyboard users can always move focus out of the editor.
+
+## Toolbar and menus
+
+| Key | Action |
+| --- | --- |
+| `Tab` | Move focus to the toolbar (one tab stop) and on to the next control |
+| `←` / `→`, `Home` / `End` | Move between toolbar buttons |
+| `↓`, `Enter` or `Space` | Open a dropdown |
+| `↑` / `↓` | Move between menu items |
+| `Enter` / `Space` | Choose the item |
+| `Escape` | Close and return focus to the button |
+
+## Custom shortcuts
+
+Add shortcuts with `customShortcuts` (at creation) or `editor.addShortcut()` (any time). Both ProseMirror syntax (`Mod-Shift-t`) and the v2 syntax (`Ctrl+Shift+T`) are accepted:
+
+```js
 const editor = MaxiEditor.set('#editor', {
   customShortcuts: {
-    'Ctrl+Shift+C': 'clearFormatting'
+    'Mod-Shift-t': 'insertTable',
+    'Ctrl+Alt+H': 'highlight'
   }
 });
 
-editor.registerCommand('clearFormatting', () => {
-  editor.setContent(editor.element.textContent);
+editor.addShortcut('Mod-Shift-s', (editor) => {
+  console.log(editor.getContent());
+  return true; // handled: the browser's default action is prevented
 });
 ```
 
-## Reference
+Set `keyboardShortcuts: false` to turn off the built-in shortcuts (custom ones still work).
 
-For more information:
-- [MaxiEditor Documentation](../README.md)
-- [Command API](../README.md#commands)
-- [Configuration Options](../README.md#configuration)
+`editor.keyboardHandler.getShortcuts()` lists the active shortcuts, which is useful for building a help dialog.

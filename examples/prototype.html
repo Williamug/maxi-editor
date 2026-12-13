@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MaxiEditor 3 — UI Prototype</title>
+  <!--
+    Phase 1 design prototype. Self-contained on purpose: it shows the proposed
+    look and interactions and does NOT use the MaxiEditor engine. Editing here
+    uses the browser's built-in commands; Phase 2 replaces that with ProseMirror.
+    Icons follow the Lucide style (ISC licence, https://lucide.dev).
+  -->
+  <style>
+    /* ------------------------------------------------------------------ */
+    /* Design tokens                                                        */
+    /* ------------------------------------------------------------------ */
+    :root {
+      --maxi-accent: #4f46e5;
+      --maxi-accent-soft: color-mix(in srgb, var(--maxi-accent) 12%, transparent);
+      --maxi-accent-text: #ffffff;
+      --maxi-radius: 8px;
+      --maxi-radius-lg: 12px;
+      --maxi-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --maxi-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --maxi-ease: cubic-bezier(.2, .8, .2, 1);
+
+      --page: #f4f4f6;
+      --surface: #ffffff;
+      --surface-raised: #ffffff;
+      --border: #e4e4e8;
+      --border-strong: #d1d1d8;
+      --text: #18181b;
+      --text-muted: #6b6b76;
+      --hover: rgba(24, 24, 27, .06);
+      --active: rgba(24, 24, 27, .1);
+      --code-bg: #f4f4f6;
+      --shadow-sm: 0 1px 2px rgba(16, 16, 24, .06);
+      --shadow-md: 0 4px 12px rgba(16, 16, 24, .08), 0 1px 3px rgba(16, 16, 24, .06);
+      --shadow-lg: 0 12px 32px rgba(16, 16, 24, .14), 0 2px 6px rgba(16, 16, 24, .08);
+      --danger: #dc2626;
+      --success: #16a34a;
+      color-scheme: light;
+    }
+    [data-theme="dark"] {
+      --page: #0c0c0f;
+      --surface: #16161a;
+      --surface-raised: #1e1e24;
+      --border: #2a2a31;
+      --border-strong: #3a3a43;
+      --text: #f2f2f4;
+      --text-muted: #9a9aa6;
+      --hover: rgba(255, 255, 255, .07);
+      --active: rgba(255, 255, 255, .12);
+      --code-bg: #22222a;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, .4);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, .55);
+      --maxi-accent-soft: color-mix(in srgb, var(--maxi-accent) 22%, transparent);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: var(--maxi-font);
+      background: var(--page);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      transition: background .2s var(--maxi-ease), color .2s var(--maxi-ease);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+    svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ------------------------------------------------------------------ */
+    /* Demo chrome (not part of the editor)                                 */
+    /* ------------------------------------------------------------------ */
+    .demo-bar {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 12px 24px; font-size: 13px; color: var(--text-muted);
+      border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    .demo-bar strong { color: var(--text); font-size: 14px; }
+    .demo-bar .spacer { flex: 1; }
+    .demo-bar a { color: var(--maxi-accent); text-decoration: none; }
+    .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--hover); }
+    .seg button {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 0; background: none; color: var(--text-muted); font: inherit;
+      padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .seg button[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow-sm); }
+    .seg svg.i { width: 15px; height: 15px; }
+    .accents { display: inline-flex; gap: 6px; }
+    .accents button {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--surface);
+      outline: 1px solid var(--border-strong); cursor: pointer; padding: 0;
+    }
+    .accents button[aria-pressed="true"] { outline: 2px solid var(--text); }
+    .link-btn { border: 0; background: none; color: var(--maxi-accent); font: inherit; cursor: pointer; padding: 0; }
+
+    .tips {
+      max-width: 980px; margin: 28px auto 12px; padding: 0 24px;
+      display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--text-muted);
+    }
+    kbd {
+      font-family: var(--maxi-font); font-size: 11px; padding: 1px 6px; border-radius: 4px;
+      border: 1px solid var(--border-strong); border-bottom-width: 2px; background: var(--surface); color: var(--text);
+    }
+    .page { max-width: 980px; margin: 0 auto 64px; padding: 0 24px; }
+
+    /* ------------------------------------------------------------------ */
+    /* Editor shell                                                         */
+    /* ------------------------------------------------------------------ */
+    .maxi {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--maxi-radius-lg);
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow .2s var(--maxi-ease), border-color .2s var(--maxi-ease);
+      container-type: inline-size;
+    }
+    .maxi:focus-within { border-color: color-mix(in srgb, var(--maxi-accent) 45%, var(--border)); box-shadow: 0 0 0 4px var(--maxi-accent-soft), var(--shadow-sm); }
+    .maxi.is-fullscreen {
+      position: fixed; inset: 0; z-index: 50; border-radius: 0; border: 0;
+      display: flex; flex-direction: column;
+    }
+    .maxi.is-fullscreen .maxi-content { flex: 1; max-height: none; }
+
+    /* Toolbar */
+    .maxi-toolbar {
+      position: sticky; top: 0; z-index: 5;
+      display: flex; align-items: center; gap: 2px; flex-wrap: nowrap;
+      padding: 6px 8px;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: saturate(1.4) blur(8px);
+      border-bottom: 1px solid var(--border);
+      border-radius: var(--maxi-radius-lg) var(--maxi-radius-lg) 0 0;
+    }
+    .maxi.is-fullscreen .maxi-toolbar { border-radius: 0; }
+    .maxi-group { display: flex; align-items: center; gap: 2px; }
+    .maxi-sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; flex: none; }
+    .maxi-spacer { flex: 1; }
+
+    .maxi-btn {
+      position: relative;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      min-width: 32px; height: 32px; padding: 0 7px;
+      border: 0; border-radius: 6px; background: none; color: var(--text);
+      font: 500 13px var(--maxi-font); cursor: pointer;
+      transition: background .12s var(--maxi-ease), color .12s var(--maxi-ease);
+    }
+    .maxi-btn:hover { background: var(--hover); }
+    .maxi-btn:active { background: var(--active); }
+    .maxi-btn[aria-pressed="true"] { background: var(--maxi-accent-soft); color: var(--maxi-accent); }
+    .maxi-btn:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 1px; }
+    .maxi-btn[disabled] { opacity: .35; cursor: default; background: none; }
+    .maxi-btn .chev { width: 14px; height: 14px; opacity: .6; }
+    .maxi-btn.block-type { min-width: 128px; justify-content: space-between; padding: 0 8px 0 10px; }
+    .maxi-btn.block-type .bt-icon { display: none; }
+    .color-chip { position: relative; }
+    .color-chip .bar { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 3px; border-radius: 2px; }
+
+    /* Tooltip */
+    [data-tip]:hover::after, [data-tip]:focus-visible::after {
+      content: attr(data-tip);
+      position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+      white-space: nowrap; pointer-events: none; z-index: 20;
+      padding: 4px 8px; border-radius: 6px; font: 500 12px var(--maxi-font);
+      background: #18181b; color: #fafafa; box-shadow: var(--shadow-md);
+      animation: tip-in .15s var(--maxi-ease) .35s both;
+    }
+    [data-theme="dark"] [data-tip]:hover::after { background: #f4f4f5; color: #18181b; }
+    @keyframes tip-in { from { opacity: 0; transform: translate(-50%, -2px); } }
+    .maxi-menu [data-tip]::after, .maxi-bubble [data-tip]::after { display: none; }
+
+    /* Responsive collapse: groups move into the "More" menu as space shrinks */
+    .maxi-more { display: none; }
+    @container (max-width: 900px) {
+      .maxi-group[data-collapse="2"], .maxi-sep[data-collapse="2"] { display: none; }
+      .maxi-more { display: inline-flex; }
+    }
+    @container (max-width: 640px) {
+      .maxi-group[data-collapse="1"], .maxi-sep[data-collapse="1"] { display: none; }
+      .maxi-btn.block-type { min-width: 0; }
+      .maxi-btn.block-type .label { display: none; }
+      .maxi-toolbar .maxi-btn.block-type .bt-icon { display: inline-flex; }
+    }
+
+    /* Content */
+    .maxi-content {
+      min-height: 420px; max-height: 70vh; overflow: auto;
+      /* Keep a comfortable ~720px reading column however wide the editor is */
+      padding: 32px max(48px, calc((100% - 720px) / 2)) 48px;
+      outline: none;
+      font-size: 16px; line-height: 1.7;
+      caret-color: var(--maxi-accent);
+      scroll-padding: 80px;
+    }
+    @container (max-width: 600px) { .maxi-content { padding: 24px 20px 40px; } }
+    .maxi-content > :first-child { margin-top: 0; }
+    .maxi-content p { margin: 0 0 .9em; }
+    .maxi-content h1 { font-size: 2em; line-height: 1.2; letter-spacing: -.02em; margin: 1.2em 0 .5em; font-weight: 700; }
+    .maxi-content h2 { font-size: 1.45em; line-height: 1.3; letter-spacing: -.01em; margin: 1.4em 0 .5em; font-weight: 650; }
+    .maxi-content h3 { font-size: 1.15em; line-height: 1.4; margin: 1.3em 0 .4em; font-weight: 650; }
+    .maxi-content a { color: var(--maxi-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: text; }
+    .maxi-content ul, .maxi-content ol { padding-left: 1.5em; margin: 0 0 .9em; }
+    .maxi-content li { margin: .2em 0; }
+    .maxi-content li::marker { color: var(--text-muted); }
+    .maxi-content blockquote {
+      margin: 1.2em 0; padding: 2px 0 2px 18px; border-left: 3px solid var(--maxi-accent);
+      color: var(--text-muted); font-style: italic;
+    }
+    .maxi-content code {
+      font-family: var(--maxi-font-mono); font-size: .88em; padding: .15em .4em; border-radius: 5px;
+      background: var(--code-bg); border: 1px solid var(--border);
+    }
+    .maxi-content pre {
+      font-family: var(--maxi-font-mono); font-size: 14px; line-height: 1.6;
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--maxi-radius);
+      padding: 14px 16px; margin: 1.2em 0; overflow-x: auto; white-space: pre-wrap;
+    }
+    .maxi-content hr { border: 0; border-top: 1px solid var(--border-strong); margin: 2em 0; }
+    .maxi-content mark { background: #fef08a; color: inherit; border-radius: 2px; padding: 0 1px; }
+    .maxi-content table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: 15px; }
+    .maxi-content th, .maxi-content td { border: 1px solid var(--border-strong); padding: 8px 12px; text-align: left; vertical-align: top; min-width: 60px; }
+    .maxi-content th { background: var(--code-bg); font-weight: 600; }
+    .maxi-content figure { margin: 1.4em 0; }
+    .maxi-content figure img { display: block; max-width: 100%; border-radius: var(--maxi-radius); }
+    .maxi-content figcaption { font-size: 14px; color: var(--text-muted); text-align: center; margin-top: 8px; }
+    .maxi-content img.is-selected, .maxi-content figure:focus-within img { outline: 3px solid var(--maxi-accent); outline-offset: 2px; }
+
+    /* Checklist */
+    .maxi-content ul.checklist { list-style: none; padding-left: .2em; }
+    .maxi-content ul.checklist li { position: relative; padding-left: 1.9em; }
+    .maxi-content ul.checklist li::before {
+      content: ""; position: absolute; left: 0; top: .32em; width: 1.05em; height: 1.05em;
+      border: 1.5px solid var(--border-strong); border-radius: 4px; background: var(--surface); cursor: pointer;
+      transition: background .12s, border-color .12s;
+    }
+    .maxi-content ul.checklist li[data-checked="true"] { color: var(--text-muted); text-decoration: line-through; }
+    .maxi-content ul.checklist li[data-checked="true"]::before {
+      background: var(--maxi-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/75% no-repeat;
+      border-color: var(--maxi-accent);
+    }
+
+    /* Placeholder hint on the current empty line */
+    .maxi-content [data-hint]::before {
+      content: attr(data-hint); color: var(--text-muted); opacity: .7; pointer-events: none;
+      float: left; height: 0;
+    }
+
+    /* Status bar */
+    .maxi-status {
+      display: flex; align-items: center; gap: 16px;
+      padding: 8px 16px; font-size: 12px; color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .maxi-status .saved { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+    .maxi-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); transition: background .2s; }
+    .maxi-status .saved.is-saving .dot { background: #f59e0b; }
+
+    /* ------------------------------------------------------------------ */
+    /* Floating surfaces: menus, popovers, bubble, slash menu               */
+    /* ------------------------------------------------------------------ */
+    .maxi-float {
+      position: fixed; z-index: 40;
+      background: var(--surface-raised); color: var(--text);
+      border: 1px solid var(--border); border-radius: var(--maxi-radius);
+      box-shadow: var(--shadow-lg);
+      animation: float-in .14s var(--maxi-ease);
+    }
+    @keyframes float-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+    .maxi-float[hidden] { display: none; }
+
+    .maxi-menu { min-width: 220px; max-height: 360px; overflow: auto; padding: 6px; }
+    .maxi-menu-label { padding: 8px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+    .maxi-menu-item {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--text);
+      font: 14px var(--maxi-font); text-align: left; cursor: pointer;
+    }
+    .maxi-menu-item:hover, .maxi-menu-item.is-active { background: var(--hover); }
+    .maxi-menu-item[aria-checked="true"] { color: var(--maxi-accent); }
+    .maxi-menu-item .icon-box {
+      display: inline-flex; align-items: center; justify-content: center; flex: none;
+      width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface);
+    }
+    .maxi-menu-item .meta { display: flex; flex-direction: column; line-height: 1.3; }
+    .maxi-menu-item .meta small { color: var(--text-muted); font-size: 12px; }
+    .maxi-menu-item .kbd { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+    .maxi-menu-item .check { margin-left: auto; width: 16px; height: 16px; visibility: hidden; }
+    .maxi-menu-item[aria-checked="true"] .check { visibility: visible; }
+    .maxi-menu-item.h1 .text { font-size: 20px; font-weight: 700; }
+    .maxi-menu-item.h2 .text { font-size: 17px; font-weight: 650; }
+    .maxi-menu-item.h3 .text { font-size: 15px; font-weight: 650; }
+    .maxi-menu-item.quote .text { font-style: italic; }
+    .maxi-menu-item.code .text { font-family: var(--maxi-font-mono); font-size: 13px; }
+    .maxi-menu-empty { padding: 10px; font-size: 13px; color: var(--text-muted); }
+    .maxi-menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
+
+    /* Bubble menu */
+    .maxi-bubble { display: flex; align-items: center; gap: 2px; padding: 4px; }
+    .maxi-bubble .maxi-sep { height: 18px; margin: 0 3px; }
+
+    /* Color popover */
+    .maxi-colors { padding: 12px; width: 248px; }
+    .maxi-colors .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+    .maxi-colors .tabs button {
+      flex: 1; padding: 5px; border-radius: 6px; border: 0; background: none; color: var(--text-muted);
+      font: 500 13px var(--maxi-font); cursor: pointer;
+    }
+    .maxi-colors .tabs button[aria-selected="true"] { background: var(--hover); color: var(--text); }
+    .maxi-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+    .maxi-swatch {
+      aspect-ratio: 1; border-radius: 6px; border: 1px solid rgba(0, 0, 0, .1); cursor: pointer; padding: 0;
+      transition: transform .1s var(--maxi-ease);
+    }
+    .maxi-swatch:hover { transform: scale(1.12); }
+    .maxi-swatch:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 2px; }
+    .maxi-swatch.none { background: linear-gradient(to top right, transparent 45%, var(--danger) 46%, var(--danger) 54%, transparent 55%), var(--surface); }
+    .maxi-colors .sub { font-size: 12px; color: var(--text-muted); margin: 12px 0 6px; }
+
+    /* Link popover */
+    .maxi-link { display: flex; align-items: center; gap: 6px; padding: 6px; width: min(380px, 92vw); }
+    .maxi-link input {
+      flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 14px var(--maxi-font);
+      outline: none;
+    }
+    .maxi-link input:focus { border-color: var(--maxi-accent); box-shadow: 0 0 0 3px var(--maxi-accent-soft); }
+    .maxi-link input.is-invalid { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 15%, transparent); animation: shake .3s; }
+    @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+    .maxi-link .url {
+      flex: 1; min-width: 0; padding: 0 6px; font-size: 13px; color: var(--maxi-accent);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .maxi-primary {
+      height: 32px; padding: 0 12px; border-radius: 6px; border: 0; cursor: pointer;
+      background: var(--maxi-accent); color: var(--maxi-accent-text); font: 600 13px var(--maxi-font);
+    }
+    .maxi-primary:hover { filter: brightness(1.08); }
+
+    /* Table size picker */
+    .maxi-grid-picker { padding: 10px; }
+    .maxi-grid { display: grid; grid-template-columns: repeat(8, 18px); gap: 3px; }
+    .maxi-grid button { width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border-strong); background: var(--surface); padding: 0; cursor: pointer; }
+    .maxi-grid button.on { background: var(--maxi-accent-soft); border-color: var(--maxi-accent); }
+    .maxi-grid-label { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+
+    /* Toasts */
+    .maxi-toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .maxi-toast {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
+      background: #18181b; color: #fafafa; font-size: 14px; box-shadow: var(--shadow-lg);
+      animation: toast-in .2s var(--maxi-ease);
+    }
+    [data-theme="dark"] .maxi-toast { background: #f4f4f5; color: #18181b; }
+    .maxi-toast svg.i { width: 16px; height: 16px; }
+    .maxi-toast.error svg.i { color: #f87171; }
+    .maxi-toast.success svg.i { color: #4ade80; }
+    .maxi-toast.is-leaving { animation: toast-out .18s var(--maxi-ease) forwards; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+  </style>
+</head>
+<body>
+  <div class="demo-bar">
+    <strong>MaxiEditor 3 · UI prototype</strong>
+    <span>Theme</span>
+    <div class="seg" id="theme-seg" role="group" aria-label="Theme">
+      <button data-theme-choice="light" aria-pressed="false"><svg class="i"><use href="#i-sun"/></svg>Light</button>
+      <button data-theme-choice="dark" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg>Dark</button>
+      <button data-theme-choice="system" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg>System</button>
+    </div>
+    <span>Accent</span>
+    <div class="accents" id="accents" role="group" aria-label="Accent colour"></div>
+    <span class="spacer"></span>
+    <button class="link-btn" id="reset-demo">Reset content</button>
+    <a href="./">Playground (current v2)</a>
+  </div>
+
+  <div class="tips">
+    <span>Select text → <b>floating toolbar</b></span>
+    <span>Type <kbd>/</kbd> on an empty line → <b>commands</b></span>
+    <span>Type <kbd>#</kbd> <kbd>-</kbd> <kbd>1.</kbd> <kbd>&gt;</kbd> <kbd>[]</kbd> + space → <b>Markdown</b></span>
+    <span><kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> → <b>link</b></span>
+    <span>Resize the window → toolbar <b>collapses</b></span>
+  </div>
+
+  <div class="page">
+    <div class="maxi" id="maxi">
+      <div class="maxi-toolbar" role="toolbar" aria-label="Formatting" id="toolbar"></div>
+      <div class="maxi-content" id="content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Document" spellcheck="true"></div>
+      <div class="maxi-status" id="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="maxi-toasts" id="toasts" aria-live="polite"></div>
+  <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+
+  <!-- Icon sprite (Lucide style) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+      <symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+      <symbol id="i-italic" viewBox="0 0 24 24"><path d="M19 4h-9"/><path d="M14 20H5"/><path d="M15 4 9 20"/></symbol>
+      <symbol id="i-underline" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/></symbol>
+      <symbol id="i-strike" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+      <symbol id="i-code-block" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+      <symbol id="i-unlink" viewBox="0 0 24 24"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3"/><path d="M2 8h3"/><path d="M16 19v3"/><path d="M19 16h3"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+      <symbol id="i-text-color" viewBox="0 0 24 24"><path d="m5 16 6-12h2l6 12"/><path d="M7.5 11h9"/></symbol>
+      <symbol id="i-highlight" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+      <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/></symbol>
+      <symbol id="i-align-center" viewBox="0 0 24 24"><path d="M21 6H3"/><path d="M17 12H7"/><path d="M19 18H5"/></symbol>
+      <symbol id="i-align-right" viewBox="0 0 24 24"><path d="M21 6H3"/><path d="M21 12H9"/><path d="M21 18H7"/></symbol>
+      <symbol id="i-align-justify" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3.5 6h.01"/><path d="M3.5 12h.01"/><path d="M3.5 18h.01"/></symbol>
+      <symbol id="i-list-ordered" viewBox="0 0 24 24"><path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+      <symbol id="i-checklist" viewBox="0 0 24 24"><path d="m3 7 2 2 4-4"/><path d="M13 7h8"/><path d="M13 17h8"/><rect x="3" y="14" width="6" height="6" rx="1"/></symbol>
+      <symbol id="i-quote" viewBox="0 0 24 24"><path d="M4 7h6v6H6.5c0 2 .8 3.2 3 4"/><path d="M14 7h6v6h-3.5c0 2 .8 3.2 3 4"/></symbol>
+      <symbol id="i-pilcrow" viewBox="0 0 24 24"><path d="M13 4v16"/><path d="M17 4v16"/><path d="M19 4H9.5a4.5 4.5 0 0 0 0 9H13"/></symbol>
+      <symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></symbol>
+      <symbol id="i-divider" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M8 6h8" opacity=".4"/><path d="M8 18h8" opacity=".4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01"/><path d="M12 12h.01"/><path d="M19 12h.01"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+      <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+    </defs>
+  </svg>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ====================================================================
+    // Helpers
+    // ====================================================================
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const icon = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+    const mod = isMac ? '⌘' : 'Ctrl+';
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    const shell = $('#maxi');
+    const content = $('#content');
+    const toolbar = $('#toolbar');
+    const status = $('#status');
+    const STORAGE_KEY = 'maxi-prototype-content';
+
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    try { document.execCommand('styleWithCSS', false, false); } catch (e) { /* not supported */ }
+
+    const exec = (cmd, value = null) => {
+      content.focus({ preventScroll: true });
+      document.execCommand(cmd, false, value);
+      onChange();
+    };
+
+    const selectionInEditor = () => {
+      const sel = window.getSelection();
+      return sel.rangeCount > 0 && content.contains(sel.getRangeAt(0).commonAncestorContainer);
+    };
+
+    const currentBlock = () => {
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return null;
+      let node = sel.anchorNode;
+      while (node && node !== content) {
+        if (node.nodeType === 1 && /^(P|H[1-6]|LI|BLOCKQUOTE|PRE|DIV|FIGCAPTION|TD|TH)$/.test(node.nodeName)) return node;
+        node = node.parentNode;
+      }
+      return null;
+    };
+
+    const closestInEditor = (selector) => {
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return null;
+      let node = sel.anchorNode;
+      node = node && node.nodeType === 3 ? node.parentNode : node;
+      const found = node && node.closest ? node.closest(selector) : null;
+      return found && content.contains(found) ? found : null;
+    };
+
+    /**
+     * After deleting trigger text ("/quo", "## "), an empty block has no height,
+     * so the browser loses the caret and block commands hit the previous block.
+     * Put back a placeholder and the caret before running the command.
+     */
+    function keepCaretInBlock(block) {
+      if (!block || !content.contains(block)) return;
+      if (block.textContent === '' && !block.querySelector('br, img')) block.appendChild(document.createElement('br'));
+      if (block.textContent !== '') return;
+      const caret = document.createRange();
+      caret.setStart(block, 0);
+      caret.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(caret);
+    }
+
+    let savedRange = null;
+    const saveRange = () => {
+      const sel = window.getSelection();
+      savedRange = sel.rangeCount && selectionInEditor() ? sel.getRangeAt(0).cloneRange() : savedRange;
+    };
+    const restoreRange = () => {
+      if (!savedRange) return;
+      content.focus({ preventScroll: true });
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    };
+
+    const isSafeURL = (url) => {
+      const normalized = url.replace(/[\u0000- \u007f-\u009f]/g, '').toLowerCase();
+      const proto = normalized.match(/^([^/?#]*?):/);
+      return normalized !== '' && (!proto || ['http', 'https', 'mailto', 'tel'].includes(proto[1]));
+    };
+    const normalizeURL = (url) => {
+      url = url.trim();
+      if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(url)) return 'https://' + url;
+      if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(url)) return 'mailto:' + url;
+      return url;
+    };
+
+    // ====================================================================
+    // Floating surface positioning
+    // ====================================================================
+    const openFloats = new Set();
+
+    function placeFloat(el, rect, { placement = 'bottom', align = 'start', gap = 8 } = {}) {
+      el.hidden = false;
+      el.style.left = '0px';
+      el.style.top = '0px';
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let left = align === 'center' ? rect.left + rect.width / 2 - w / 2 : rect.left;
+      let top = placement === 'top' ? rect.top - h - gap : rect.bottom + gap;
+      if (placement === 'top' && top < 8) top = rect.bottom + gap;
+      if (placement === 'bottom' && top + h > vh - 8) top = Math.max(8, rect.top - h - gap);
+      left = Math.min(Math.max(8, left), vw - w - 8);
+      el.style.left = `${Math.round(left)}px`;
+      el.style.top = `${Math.round(top)}px`;
+    }
+
+    function createFloat(className, attrs = {}) {
+      const el = document.createElement('div');
+      el.className = `maxi-float ${className}`;
+      el.hidden = true;
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      // Keep the editor selection when clicking inside floating UI
+      el.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('input')) e.preventDefault();
+      });
+      document.body.appendChild(el);
+      return el;
+    }
+
+    function showFloat(el) { openFloats.add(el); }
+    function hideFloat(el) {
+      if (!el || el.hidden) return;
+      el.hidden = true;
+      openFloats.delete(el);
+      if (el._anchor) { el._anchor.setAttribute('aria-expanded', 'false'); el._anchor = null; }
+    }
+    function hideAllFloats(except) {
+      [...openFloats].forEach(el => { if (el !== except) hideFloat(el); });
+    }
+
+    // ====================================================================
+    // Toasts
+    // ====================================================================
+    function toast(message, type = 'info') {
+      const el = document.createElement('div');
+      el.className = `maxi-toast ${type}`;
+      const ic = type === 'error' ? 'alert' : type === 'success' ? 'check-circle' : 'check';
+      el.innerHTML = `${icon(ic)}<span>${esc(message)}</span>`;
+      $('#toasts').appendChild(el);
+      setTimeout(() => {
+        el.classList.add('is-leaving');
+        el.addEventListener('animationend', () => el.remove(), { once: true });
+      }, 2600);
+    }
+
+    // ====================================================================
+    // Commands
+    // ====================================================================
+    const BLOCKS = [
+      { id: 'p', label: 'Text', hint: 'Plain paragraph', icon: 'pilcrow', md: '' },
+      { id: 'h1', label: 'Heading 1', hint: 'Large section heading', icon: 'heading', md: '#', cls: 'h1' },
+      { id: 'h2', label: 'Heading 2', hint: 'Medium section heading', icon: 'heading', md: '##', cls: 'h2' },
+      { id: 'h3', label: 'Heading 3', hint: 'Small section heading', icon: 'heading', md: '###', cls: 'h3' },
+      { id: 'blockquote', label: 'Quote', hint: 'Capture a quotation', icon: 'quote', md: '>', cls: 'quote' },
+      { id: 'pre', label: 'Code block', hint: 'Monospaced code', icon: 'code-block', md: '```', cls: 'code' }
+    ];
+
+    function setBlock(tag) {
+      const list = closestInEditor('ul, ol');
+      if (list) exec(list.nodeName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+      exec('formatBlock', tag === 'p' ? 'P' : tag.toUpperCase());
+    }
+
+    function toggleChecklist() {
+      const existing = closestInEditor('ul');
+      if (existing && existing.classList.contains('checklist')) {
+        exec('insertUnorderedList');
+        return;
+      }
+      if (!existing) exec('insertUnorderedList');
+      const ul = closestInEditor('ul');
+      if (ul) {
+        ul.classList.add('checklist');
+        ul.querySelectorAll('li').forEach(li => li.dataset.checked = li.dataset.checked || 'false');
+      }
+      onChange();
+    }
+
+    function toggleInlineCode() {
+      const code = closestInEditor('code');
+      if (code && !code.closest('pre')) {
+        const text = document.createTextNode(code.textContent);
+        code.replaceWith(text);
+        onChange();
+        return;
+      }
+      const sel = window.getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) { toast('Select some text to format as code'); return; }
+      exec('insertHTML', `<code>${esc(sel.toString())}</code>`);
+    }
+
+    function insertTable(rows, cols) {
+      restoreRange();
+      const head = `<tr>${Array.from({ length: cols }, (_, i) => `<th>Column ${i + 1}</th>`).join('')}</tr>`;
+      const body = Array.from({ length: rows - 1 }, () => `<tr>${'<td><br></td>'.repeat(cols)}</tr>`).join('');
+      exec('insertHTML', `<table><thead>${head}</thead><tbody>${body}</tbody></table><p><br></p>`);
+      toast(`Inserted ${rows} × ${cols} table`, 'success');
+    }
+
+    function insertImage() {
+      saveRange();
+      $('#image-input').click();
+    }
+    $('#image-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { toast('Image is larger than 5 MB', 'error'); return; }
+      const reader = new FileReader();
+      reader.onload = () => insertImageSrc(reader.result, file.name.replace(/\.[^.]+$/, ''));
+      reader.readAsDataURL(file);
+    });
+    function insertImageSrc(src, alt) {
+      restoreRange();
+      exec('insertHTML', `<figure><img src="${esc(src)}" alt="${esc(alt)}"><figcaption>${esc(alt)}</figcaption></figure><p><br></p>`);
+      toast('Image added — click the caption to edit it', 'success');
+    }
+
+    function toggleFullscreen() {
+      const on = shell.classList.toggle('is-fullscreen');
+      const btn = toolbar.querySelector('[data-cmd="fullscreen"]');
+      btn.setAttribute('aria-pressed', on);
+      btn.innerHTML = icon(on ? 'minimize' : 'maximize');
+      btn.dataset.tip = on ? 'Exit full screen (Esc)' : 'Full screen';
+      content.focus();
+    }
+
+    const COMMANDS = {
+      undo: { icon: 'undo', tip: `Undo (${mod}Z)`, run: () => exec('undo') },
+      redo: { icon: 'redo', tip: `Redo (${mod}⇧Z)`, run: () => exec('redo') },
+      bold: { icon: 'bold', tip: `Bold (${mod}B)`, run: () => exec('bold'), state: () => document.queryCommandState('bold') },
+      italic: { icon: 'italic', tip: `Italic (${mod}I)`, run: () => exec('italic'), state: () => document.queryCommandState('italic') },
+      underline: { icon: 'underline', tip: `Underline (${mod}U)`, run: () => exec('underline'), state: () => document.queryCommandState('underline') },
+      strike: { icon: 'strike', tip: `Strikethrough (${mod}⇧X)`, run: () => exec('strikeThrough'), state: () => document.queryCommandState('strikeThrough') },
+      code: { icon: 'code', tip: `Inline code (${mod}E)`, run: toggleInlineCode, state: () => !!closestInEditor('code') },
+      link: { icon: 'link', tip: `Link (${mod}K)`, run: () => openLinkEditor(), state: () => !!closestInEditor('a') },
+      clear: { icon: 'eraser', tip: 'Clear formatting', run: () => { exec('removeFormat'); exec('unlink'); } },
+      bullet: { icon: 'list', tip: 'Bulleted list', run: () => { const u = closestInEditor('ul.checklist'); if (u) toggleChecklist(); exec('insertUnorderedList'); }, state: () => !!closestInEditor('ul:not(.checklist)') },
+      ordered: { icon: 'list-ordered', tip: 'Numbered list', run: () => exec('insertOrderedList'), state: () => !!closestInEditor('ol') },
+      checklist: { icon: 'checklist', tip: 'Checklist', run: toggleChecklist, state: () => !!closestInEditor('ul.checklist') },
+      quote: { icon: 'quote', tip: 'Quote', run: () => setBlock(closestInEditor('blockquote') ? 'p' : 'blockquote'), state: () => !!closestInEditor('blockquote') },
+      image: { icon: 'image', tip: 'Image', run: insertImage },
+      divider: { icon: 'divider', tip: 'Divider', run: () => { exec('insertHorizontalRule'); } },
+      fullscreen: { icon: 'maximize', tip: 'Full screen', run: toggleFullscreen }
+    };
+
+    const ALIGN = [
+      { id: 'left', cmd: 'justifyLeft', label: 'Align left', icon: 'align-left' },
+      { id: 'center', cmd: 'justifyCenter', label: 'Align center', icon: 'align-center' },
+      { id: 'right', cmd: 'justifyRight', label: 'Align right', icon: 'align-right' },
+      { id: 'justify', cmd: 'justifyFull', label: 'Justify', icon: 'align-justify' }
+    ];
+
+    // ====================================================================
+    // Toolbar
+    // ====================================================================
+    function btn(cmd, { label } = {}) {
+      const c = COMMANDS[cmd];
+      return `<button type="button" class="maxi-btn" data-cmd="${cmd}" data-tip="${esc(c.tip)}" aria-label="${esc(c.tip)}"${c.state ? ' aria-pressed="false"' : ''} tabindex="-1">${icon(c.icon)}${label ? `<span>${label}</span>` : ''}</button>`;
+    }
+    const dropBtn = (id, inner, tip, cls = '') =>
+      `<button type="button" class="maxi-btn ${cls}" data-menu="${id}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-haspopup="menu" aria-expanded="false" tabindex="-1">${inner}${icon('chevron', 'chev')}</button>`;
+
+    toolbar.innerHTML = `
+      <div class="maxi-group">${btn('undo')}${btn('redo')}</div>
+      <span class="maxi-sep"></span>
+      <div class="maxi-group">${dropBtn('block', `<span class="bt-icon">${icon('pilcrow')}</span><span class="label">Text</span>`, 'Text style', 'block-type')}</div>
+      <span class="maxi-sep"></span>
+      <div class="maxi-group">${btn('bold')}${btn('italic')}${btn('underline')}${btn('strike')}${btn('code')}</div>
+      <span class="maxi-sep"></span>
+      <div class="maxi-group">
+        <button type="button" class="maxi-btn color-chip" data-menu="color" data-tip="Text colour &amp; highlight" aria-label="Text colour and highlight" aria-haspopup="dialog" aria-expanded="false" tabindex="-1">${icon('text-color')}<span class="bar" id="color-bar" style="background: var(--text)"></span></button>
+        ${btn('link')}
+      </div>
+      <span class="maxi-sep" data-collapse="1"></span>
+      <div class="maxi-group" data-collapse="1">${dropBtn('align', icon('align-left'), 'Alignment')}</div>
+      <span class="maxi-sep" data-collapse="2"></span>
+      <div class="maxi-group" data-collapse="2">${btn('bullet')}${btn('ordered')}${btn('checklist')}${btn('quote')}</div>
+      <span class="maxi-sep" data-collapse="2"></span>
+      <div class="maxi-group" data-collapse="2">${dropBtn('insert', `${icon('plus')}<span>Insert</span>`, 'Insert')}</div>
+      <div class="maxi-spacer"></div>
+      <div class="maxi-group">
+        ${dropBtn('more', icon('more'), 'More', 'maxi-more')}
+        ${btn('clear')}
+        ${btn('fullscreen')}
+      </div>
+    `;
+
+    // Roving tabindex: one tab stop for the whole toolbar, arrows move inside
+    const toolbarItems = () => [...toolbar.querySelectorAll('.maxi-btn')].filter(b => b.offsetParent !== null);
+    toolbarItems()[0].tabIndex = 0;
+    toolbar.addEventListener('keydown', (e) => {
+      const items = toolbarItems();
+      const i = items.indexOf(document.activeElement);
+      if (i < 0) return;
+      let next = null;
+      if (e.key === 'ArrowRight') next = items[(i + 1) % items.length];
+      if (e.key === 'ArrowLeft') next = items[(i - 1 + items.length) % items.length];
+      if (e.key === 'Home') next = items[0];
+      if (e.key === 'End') next = items[items.length - 1];
+      if (next) {
+        e.preventDefault();
+        items.forEach(b => b.tabIndex = -1);
+        next.tabIndex = 0;
+        next.focus();
+      }
+    });
+
+    // Keep selection when pressing toolbar buttons
+    toolbar.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.maxi-btn')) e.preventDefault();
+    });
+
+    toolbar.addEventListener('click', (e) => {
+      const b = e.target.closest('.maxi-btn');
+      if (!b) return;
+      if (b.dataset.cmd) {
+        hideAllFloats();
+        COMMANDS[b.dataset.cmd].run();
+        updateState();
+      } else if (b.dataset.menu) {
+        toggleMenu(b.dataset.menu, b);
+      }
+    });
+
+    // ====================================================================
+    // Menus (block type, alignment, insert, more)
+    // ====================================================================
+    const menuEl = createFloat('maxi-menu', { role: 'menu' });
+    let menuItems = [];
+    let menuIndex = 0;
+
+    function renderMenu(items) {
+      menuItems = items.filter(i => i.type !== 'label' && i.type !== 'sep');
+      menuEl.innerHTML = items.map(item => {
+        if (item.type === 'label') return `<div class="maxi-menu-label">${esc(item.label)}</div>`;
+        if (item.type === 'sep') return '<hr>';
+        const idx = menuItems.indexOf(item);
+        const checked = item.checked !== undefined ? ` role="menuitemradio" aria-checked="${item.checked}"` : ' role="menuitem"';
+        return `<button type="button" class="maxi-menu-item ${item.cls || ''}" data-index="${idx}"${checked} tabindex="-1">
+          ${item.rich ? `<span class="icon-box">${icon(item.icon)}</span><span class="meta"><span class="text">${esc(item.label)}</span><small>${esc(item.hint || '')}</small></span>`
+                      : `${item.icon ? icon(item.icon) : ''}<span class="text">${esc(item.label)}</span>`}
+          ${item.kbd ? `<span class="kbd">${esc(item.kbd)}</span>` : ''}
+          ${item.checked !== undefined ? icon('check', 'check') : ''}
+        </button>`;
+      }).join('') || '<div class="maxi-menu-empty">No matching commands</div>';
+      highlightMenu(0);
+    }
+
+    function highlightMenu(i) {
+      menuIndex = Math.max(0, Math.min(i, menuItems.length - 1));
+      menuEl.querySelectorAll('.maxi-menu-item').forEach((el, idx) => el.classList.toggle('is-active', idx === menuIndex));
+      const active = menuEl.querySelector('.maxi-menu-item.is-active');
+      if (active) active.scrollIntoView({ block: 'nearest' });
+    }
+
+    function runMenuItem(i) {
+      const item = menuItems[i];
+      if (!item) return;
+      if (item.keepOpen) { item.run(); return; }
+      hideFloat(menuEl);
+      item.run();
+      updateState();
+    }
+
+    menuEl.addEventListener('click', (e) => {
+      const el = e.target.closest('.maxi-menu-item');
+      if (el) runMenuItem(Number(el.dataset.index));
+    });
+    menuEl.addEventListener('mousemove', (e) => {
+      const el = e.target.closest('.maxi-menu-item');
+      if (el && Number(el.dataset.index) !== menuIndex) highlightMenu(Number(el.dataset.index));
+    });
+
+    function currentBlockId() {
+      if (closestInEditor('pre')) return 'pre';
+      if (closestInEditor('blockquote')) return 'blockquote';
+      const h = closestInEditor('h1, h2, h3');
+      return h ? h.nodeName.toLowerCase() : 'p';
+    }
+
+    function currentAlign() {
+      const b = currentBlock();
+      const a = b ? getComputedStyle(b).textAlign : 'left';
+      return a === 'start' ? 'left' : a;
+    }
+
+    function menuFor(id) {
+      if (id === 'block') {
+        const cur = currentBlockId();
+        return BLOCKS.map(b => ({ label: b.label, icon: b.icon, cls: b.cls, checked: cur === b.id, kbd: b.md, run: () => setBlock(b.id) }));
+      }
+      if (id === 'align') {
+        const cur = currentAlign();
+        return ALIGN.map(a => ({ label: a.label, icon: a.icon, checked: cur === a.id, run: () => exec(a.cmd) }));
+      }
+      if (id === 'insert') {
+        return [
+          { label: 'Image', icon: 'image', run: insertImage },
+          { label: 'Table', icon: 'table', keepOpen: true, run: () => openTablePicker() },
+          { label: 'Divider', icon: 'divider', run: COMMANDS.divider.run },
+          { label: 'Code block', icon: 'code-block', run: () => setBlock('pre') }
+        ];
+      }
+      if (id === 'more') {
+        // Only list what the collapsed toolbar is currently hiding
+        const hidden = (sel) => { const el = toolbar.querySelector(sel); return el && el.offsetParent === null; };
+        const items = [];
+        if (hidden('[data-menu="align"]')) {
+          items.push({ type: 'label', label: 'Alignment' });
+          ALIGN.forEach(a => items.push({ label: a.label, icon: a.icon, run: () => exec(a.cmd) }));
+        }
+        if (hidden('[data-cmd="bullet"]')) {
+          items.push({ type: 'label', label: 'Lists & blocks' });
+          ['bullet', 'ordered', 'checklist', 'quote'].forEach(c => items.push({ label: COMMANDS[c].tip, icon: COMMANDS[c].icon, run: COMMANDS[c].run }));
+          items.push({ type: 'label', label: 'Insert' });
+          items.push({ label: 'Image', icon: 'image', run: insertImage });
+          items.push({ label: 'Table (3 × 3)', icon: 'table', run: () => insertTable(3, 3) });
+          items.push({ label: 'Divider', icon: 'divider', run: COMMANDS.divider.run });
+        }
+        return items;
+      }
+      return [];
+    }
+
+    function toggleMenu(id, anchor) {
+      if (id === 'color') {
+        if (!colorEl.hidden) { hideFloat(colorEl); return; }
+        openColors(anchor.getBoundingClientRect(), anchor);
+        return;
+      }
+      if (!menuEl.hidden && menuEl._anchor === anchor) { hideFloat(menuEl); return; }
+      hideAllFloats();
+      saveRange();
+      renderMenu(menuFor(id));
+      menuEl._mode = 'dropdown';
+      menuEl._anchor = anchor;
+      anchor.setAttribute('aria-expanded', 'true');
+      placeFloat(menuEl, anchor.getBoundingClientRect(), { gap: 6 });
+      showFloat(menuEl);
+    }
+
+    // ====================================================================
+    // Table size picker
+    // ====================================================================
+    const gridEl = createFloat('maxi-grid-picker', { role: 'dialog', 'aria-label': 'Table size' });
+    gridEl.innerHTML = `<div class="maxi-grid">${Array.from({ length: 48 }, (_, i) =>
+      `<button type="button" data-r="${Math.floor(i / 8) + 1}" data-c="${(i % 8) + 1}" aria-label="${Math.floor(i / 8) + 1} by ${(i % 8) + 1}"></button>`).join('')}</div>
+      <div class="maxi-grid-label">Choose table size</div>`;
+    gridEl.addEventListener('mouseover', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const r = +b.dataset.r, c = +b.dataset.c;
+      gridEl.querySelectorAll('.maxi-grid button').forEach(x => x.classList.toggle('on', +x.dataset.r <= r && +x.dataset.c <= c));
+      gridEl.querySelector('.maxi-grid-label').textContent = `${r} × ${c}`;
+    });
+    gridEl.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      hideFloat(gridEl);
+      insertTable(+b.dataset.r, +b.dataset.c);
+    });
+    function openTablePicker() {
+      const anchor = menuEl.querySelector('.maxi-menu-item.is-active') || menuEl;
+      const rect = anchor.getBoundingClientRect();
+      hideFloat(menuEl);
+      gridEl.querySelectorAll('.maxi-grid button').forEach(x => x.classList.remove('on'));
+      gridEl.querySelector('.maxi-grid-label').textContent = 'Choose table size';
+      placeFloat(gridEl, { left: rect.right + 4, right: rect.right, top: rect.top - 8, bottom: rect.top - 8, width: 0, height: 0 }, { gap: 0 });
+      showFloat(gridEl);
+    }
+
+    // ====================================================================
+    // Colour popover
+    // ====================================================================
+    const TEXT_COLORS = ['', '#6b7280', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0891b2', '#2563eb', '#7c3aed', '#db2777', '#92400e', '#0f766e', '#1e40af', '#6d28d9', '#be185d', '#18181b'];
+    const HIGHLIGHTS = ['', '#fef08a', '#fde68a', '#fed7aa', '#fecaca', '#fbcfe8', '#e9d5ff', '#c7d2fe', '#bfdbfe', '#a5f3fc', '#bbf7d0', '#d9f99d', '#e5e7eb', '#fecdd3', '#ddd6fe', '#99f6e4'];
+    const recent = [];
+    let colorMode = 'text';
+    const colorEl = createFloat('maxi-colors', { role: 'dialog', 'aria-label': 'Colours' });
+
+    function renderColors() {
+      const list = colorMode === 'text' ? TEXT_COLORS : HIGHLIGHTS;
+      const sw = (c) => `<button type="button" class="maxi-swatch ${c ? '' : 'none'}" data-color="${c}" style="${c ? `background:${c}` : ''}" aria-label="${c || 'Default'}" title="${c || 'Default'}"></button>`;
+      colorEl.innerHTML = `
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-mode="text" aria-selected="${colorMode === 'text'}">Text</button>
+          <button type="button" role="tab" data-mode="highlight" aria-selected="${colorMode === 'highlight'}">Highlight</button>
+        </div>
+        <div class="maxi-swatches">${list.map(sw).join('')}</div>
+        ${recent.length ? `<div class="sub">Recent</div><div class="maxi-swatches">${recent.map(sw).join('')}</div>` : ''}`;
+    }
+    colorEl.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-mode]');
+      if (tab) { colorMode = tab.dataset.mode; renderColors(); return; }
+      const s = e.target.closest('.maxi-swatch');
+      if (!s) return;
+      const c = s.dataset.color;
+      restoreRange();
+      if (colorMode === 'text') {
+        exec('foreColor', c || getComputedStyle(content).color);
+        $('#color-bar').style.background = c || 'var(--text)';
+      } else {
+        exec('hiliteColor', c || 'transparent');
+      }
+      if (c && !recent.includes(c)) { recent.unshift(c); recent.length = Math.min(recent.length, 8); }
+      hideFloat(colorEl);
+    });
+
+    function openColors(anchorRect, anchorBtn) {
+      hideAllFloats();
+      saveRange();
+      renderColors();
+      if (anchorBtn) { colorEl._anchor = anchorBtn; anchorBtn.setAttribute('aria-expanded', 'true'); }
+      placeFloat(colorEl, anchorRect, { gap: 6 });
+      showFloat(colorEl);
+    }
+
+    // ====================================================================
+    // Link editor & link preview
+    // ====================================================================
+    const linkEl = createFloat('maxi-link', { role: 'dialog', 'aria-label': 'Link' });
+    let editingLink = null;
+
+    function selectionRect() {
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return content.getBoundingClientRect();
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      if (r.width || r.height) return r;
+      const block = currentBlock();
+      return (block || content).getBoundingClientRect();
+    }
+
+    function openLinkEditor(existing) {
+      hideAllFloats();
+      editingLink = existing || closestInEditor('a');
+      if (!editingLink && window.getSelection().isCollapsed) {
+        toast('Select the text you want to link');
+        return;
+      }
+      if (editingLink) {
+        const r = document.createRange();
+        r.selectNodeContents(editingLink);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+      const anchorNode = window.getSelection().anchorNode;
+      const anchorEl = anchorNode && (anchorNode.nodeType === 3 ? anchorNode.parentElement : anchorNode);
+      if (anchorEl && content.contains(anchorEl)) anchorEl.scrollIntoView({ block: 'nearest' });
+      updateState(); // focus moves to the input next, which stops selection tracking
+      saveRange();
+      const rect = selectionRect();
+      linkEl.innerHTML = `
+        <input type="text" placeholder="Paste a link or type a URL…" value="${esc(editingLink ? editingLink.getAttribute('href') : '')}" aria-label="URL">
+        <button type="button" class="maxi-primary">${editingLink ? 'Update' : 'Add link'}</button>`;
+      placeFloat(linkEl, rect, { gap: 8 });
+      showFloat(linkEl);
+      const input = linkEl.querySelector('input');
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); applyLink(input); }
+        if (e.key === 'Escape') { e.preventDefault(); hideFloat(linkEl); restoreRange(); }
+      });
+      input.addEventListener('input', () => input.classList.remove('is-invalid'));
+      linkEl.querySelector('.maxi-primary').addEventListener('click', () => applyLink(input));
+    }
+
+    function applyLink(input) {
+      const url = normalizeURL(input.value);
+      if (!url) { input.classList.add('is-invalid'); input.focus(); return; }
+      if (!isSafeURL(url)) {
+        input.classList.remove('is-invalid'); void input.offsetWidth; input.classList.add('is-invalid');
+        toast('That link type is not allowed', 'error');
+        return;
+      }
+      hideFloat(linkEl);
+      restoreRange();
+      if (editingLink) {
+        editingLink.setAttribute('href', url);
+        onChange();
+      } else {
+        exec('createLink', url);
+      }
+      const sel = window.getSelection();
+      if (sel.rangeCount) sel.collapseToEnd();
+      toast('Link saved', 'success');
+    }
+
+    const previewEl = createFloat('maxi-link', { role: 'dialog', 'aria-label': 'Link preview' });
+    function showLinkPreview(a) {
+      if (!linkEl.hidden) return;
+      previewEl.innerHTML = `
+        ${icon('link')}
+        <span class="url" title="${esc(a.href)}">${esc(a.getAttribute('href'))}</span>
+        <button type="button" class="maxi-btn" data-act="open" aria-label="Open link">${icon('external')}</button>
+        <button type="button" class="maxi-btn" data-act="edit" aria-label="Edit link">${icon('pencil')}</button>
+        <button type="button" class="maxi-btn" data-act="remove" aria-label="Remove link">${icon('unlink')}</button>`;
+      previewEl._link = a;
+      placeFloat(previewEl, a.getBoundingClientRect(), { gap: 6 });
+      showFloat(previewEl);
+    }
+    previewEl.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]');
+      if (!act) return;
+      const a = previewEl._link;
+      hideFloat(previewEl);
+      if (act.dataset.act === 'open') window.open(a.href, '_blank', 'noopener');
+      if (act.dataset.act === 'edit') openLinkEditor(a);
+      if (act.dataset.act === 'remove') {
+        a.replaceWith(...a.childNodes);
+        onChange();
+        toast('Link removed');
+      }
+    });
+
+    // ====================================================================
+    // Bubble menu (appears on text selection)
+    // ====================================================================
+    const bubbleEl = createFloat('maxi-bubble', { role: 'toolbar', 'aria-label': 'Selection formatting' });
+    bubbleEl.innerHTML = `
+      ${dropBtn('block', `<span class="label">Text</span>`, 'Text style', 'block-type')}
+      <span class="maxi-sep"></span>
+      ${['bold', 'italic', 'underline', 'strike', 'code'].map(c => btn(c)).join('')}
+      <span class="maxi-sep"></span>
+      <button type="button" class="maxi-btn" data-menu="color" aria-label="Colour" tabindex="-1">${icon('text-color')}</button>
+      ${btn('link')}`;
+    bubbleEl.addEventListener('click', (e) => {
+      const b = e.target.closest('.maxi-btn');
+      if (!b) return;
+      if (b.dataset.cmd) {
+        COMMANDS[b.dataset.cmd].run();
+        updateState();
+        if (b.dataset.cmd === 'link') hideFloat(bubbleEl);
+        else positionBubble();
+      } else if (b.dataset.menu === 'color') {
+        openColors(b.getBoundingClientRect(), null);
+      } else if (b.dataset.menu === 'block') {
+        toggleMenu('block', b);
+      }
+    });
+
+    function positionBubble() {
+      const sel = window.getSelection();
+      if (!selectionInEditor() || sel.isCollapsed || !sel.toString().trim()) { hideFloat(bubbleEl); return; }
+      if (!linkEl.hidden || !colorEl.hidden || (!menuEl.hidden && menuEl._mode === 'slash')) return;
+      placeFloat(bubbleEl, sel.getRangeAt(0).getBoundingClientRect(), { placement: 'top', align: 'center', gap: 10 });
+      showFloat(bubbleEl);
+    }
+
+    // ====================================================================
+    // Slash command menu
+    // ====================================================================
+    const SLASH = [
+      { type: 'label', label: 'Basic blocks' },
+      ...BLOCKS.map(b => ({ label: b.label, hint: b.hint, icon: b.icon, rich: true, keys: `${b.id} ${b.label}`, run: () => setBlock(b.id) })),
+      { label: 'Bulleted list', hint: 'Simple bulleted list', icon: 'list', rich: true, keys: 'ul bullet list', run: () => exec('insertUnorderedList') },
+      { label: 'Numbered list', hint: 'List with numbering', icon: 'list-ordered', rich: true, keys: 'ol numbered ordered list', run: () => exec('insertOrderedList') },
+      { label: 'Checklist', hint: 'Track tasks', icon: 'checklist', rich: true, keys: 'todo task check list', run: toggleChecklist },
+      { type: 'label', label: 'Media' },
+      { label: 'Image', hint: 'Upload from your device', icon: 'image', rich: true, keys: 'image picture photo upload', run: insertImage },
+      { label: 'Table', hint: '3 × 3 table', icon: 'table', rich: true, keys: 'table grid', run: () => insertTable(3, 3) },
+      { label: 'Divider', hint: 'Visually separate sections', icon: 'divider', rich: true, keys: 'hr divider line separator', run: COMMANDS.divider.run }
+    ];
+    let slash = null; // { node, start }
+
+    function slashQuery() {
+      if (!slash) return null;
+      const sel = window.getSelection();
+      if (!sel.rangeCount || sel.anchorNode !== slash.node) return null;
+      const text = slash.node.textContent.slice(slash.start, sel.anchorOffset);
+      if (!text.startsWith('/') || /\s/.test(text.slice(1)) || text.length > 24) return null;
+      return text.slice(1).toLowerCase();
+    }
+
+    function filterSlash(q) {
+      const out = [];
+      let pendingLabel = null;
+      SLASH.forEach(item => {
+        if (item.type === 'label') { pendingLabel = item; return; }
+        if (!q || item.keys.toLowerCase().includes(q) || item.label.toLowerCase().includes(q)) {
+          if (pendingLabel) { out.push(pendingLabel); pendingLabel = null; }
+          out.push(item);
+        }
+      });
+      return out;
+    }
+
+    function openSlash() {
+      const sel = window.getSelection();
+      slash = { node: sel.anchorNode, start: sel.anchorOffset - 1 };
+      hideAllFloats();
+      updateSlash();
+    }
+
+    function updateSlash() {
+      const q = slashQuery();
+      if (q === null) { closeSlash(); return; }
+      const items = filterSlash(q).map(item => item.type === 'label' ? item : ({
+        ...item,
+        run: () => {
+          // Remove the "/query" text, then run the command
+          const block = currentBlock();
+          const r = document.createRange();
+          r.setStart(slash.node, slash.start);
+          r.setEnd(slash.node, Math.min(slash.node.length, slash.start + q.length + 1));
+          r.deleteContents();
+          slash = null;
+          keepCaretInBlock(block);
+          item.run();
+        }
+      }));
+      renderMenu(items);
+      menuEl._mode = 'slash';
+      placeSlash();
+      showFloat(menuEl);
+      // The editor may still be scrolling the new line into view; place again once layout settles.
+      requestAnimationFrame(placeSlash);
+    }
+
+    function placeSlash() {
+      if (!slash || menuEl._mode !== 'slash') return;
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      const caret = sel.getRangeAt(0).getBoundingClientRect();
+      placeFloat(menuEl, caret.height ? caret : selectionRect(), { gap: 6 });
+    }
+
+    function closeSlash() {
+      slash = null;
+      if (menuEl._mode === 'slash') hideFloat(menuEl);
+    }
+
+    // ====================================================================
+    // Markdown shortcuts
+    // ====================================================================
+    const MD_RULES = [
+      { re: /^#$/, run: () => setBlock('h1') },
+      { re: /^##$/, run: () => setBlock('h2') },
+      { re: /^###$/, run: () => setBlock('h3') },
+      { re: /^[-*]$/, run: () => exec('insertUnorderedList') },
+      { re: /^1[.)]$/, run: () => exec('insertOrderedList') },
+      { re: /^>$/, run: () => setBlock('blockquote') },
+      { re: /^\[ ?\]$/, run: toggleChecklist },
+      { re: /^```$/, run: () => setBlock('pre') },
+      { re: /^(---|___)$/, run: () => exec('insertHorizontalRule') }
+    ];
+
+    function tryMarkdown() {
+      const sel = window.getSelection();
+      const node = sel.anchorNode;
+      if (!node || node.nodeType !== 3 || closestInEditor('pre')) return false;
+      const block = currentBlock();
+      if (!block) return false;
+      // Text from the block start to the caret
+      const r = document.createRange();
+      r.setStart(block, 0);
+      r.setEnd(node, sel.anchorOffset);
+      const before = r.toString();
+      if (!before.endsWith(' ') && !before.endsWith(' ')) return false;
+      const marker = before.slice(0, -1);
+      const rule = MD_RULES.find(x => x.re.test(marker));
+      if (!rule) return false;
+      r.deleteContents();
+      keepCaretInBlock(block);
+      rule.run();
+      return true;
+    }
+
+    // Inline: **bold**, *italic*, `code`, ~~strike~~ when the closing marker is typed
+    function tryInlineMarkdown() {
+      const sel = window.getSelection();
+      const node = sel.anchorNode;
+      if (!node || node.nodeType !== 3 || closestInEditor('pre, code')) return false;
+      const text = node.textContent.slice(0, sel.anchorOffset);
+      const rules = [
+        { re: /\*\*([^*]+)\*\*$/, tag: 'strong' },
+        { re: /~~([^~]+)~~$/, tag: 's' },
+        { re: /`([^`]+)`$/, tag: 'code' },
+        { re: /(?:^|[^*])\*([^*\s][^*]*)\*$/, tag: 'em' }
+      ];
+      for (const rule of rules) {
+        const m = text.match(rule.re);
+        if (!m) continue;
+        const full = rule.tag === 'em' ? m[0].replace(/^[^*]/, '') : m[0];
+        const start = sel.anchorOffset - full.length;
+        const r = document.createRange();
+        r.setStart(node, start);
+        r.setEnd(node, sel.anchorOffset);
+        r.deleteContents();
+        const el = document.createElement(rule.tag);
+        el.textContent = m[1];
+        r.insertNode(el);
+        // Place caret after the new element with a zero-width break-out
+        const after = document.createTextNode('​');
+        el.after(after);
+        const caret = document.createRange();
+        caret.setStart(after, 1);
+        caret.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(caret);
+        onChange();
+        return true;
+      }
+      return false;
+    }
+
+    // ====================================================================
+    // Editor events
+    // ====================================================================
+    content.addEventListener('beforeinput', (e) => {
+      // Pasted or dropped images become figures
+      if ((e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') && e.dataTransfer) {
+        const file = [...(e.dataTransfer.files || [])].find(f => /^image\/(png|jpe?g|gif|webp)$/.test(f.type));
+        if (file) {
+          e.preventDefault();
+          saveRange();
+          const reader = new FileReader();
+          reader.onload = () => insertImageSrc(reader.result, file.name.replace(/\.[^.]+$/, '') || 'Pasted image');
+          reader.readAsDataURL(file);
+        }
+      }
+    });
+
+    content.addEventListener('paste', (e) => {
+      const file = [...(e.clipboardData.files || [])].find(f => /^image\//.test(f.type));
+      if (file) {
+        e.preventDefault();
+        saveRange();
+        const reader = new FileReader();
+        reader.onload = () => insertImageSrc(reader.result, 'Pasted image');
+        reader.readAsDataURL(file);
+        return;
+      }
+      // Prototype: paste as clean text to keep the document tidy
+      e.preventDefault();
+      const text = e.clipboardData.getData('text/plain');
+      document.execCommand('insertText', false, text);
+    });
+
+    content.addEventListener('input', (e) => {
+      if (e.inputType === 'insertText' && e.data === '/') {
+        const block = currentBlock();
+        const sel = window.getSelection();
+        const r = document.createRange();
+        if (block) { r.setStart(block, 0); r.setEnd(sel.anchorNode, sel.anchorOffset); }
+        const before = block ? r.toString() : '';
+        if (/^\s*\/$|\s\/$/.test(before) || before === '/') { openSlash(); onChange(); return; }
+      }
+      if (slash) updateSlash();
+      if (e.inputType === 'insertText' && (e.data === ' ' || e.data === ' ')) {
+        if (tryMarkdown()) { updateState(); return; }
+      }
+      if (e.inputType === 'insertText' && /[*`~]/.test(e.data || '')) tryInlineMarkdown();
+      onChange();
+    });
+
+    content.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      const primary = isMac ? e.metaKey : e.ctrlKey;
+
+      // Slash menu navigation
+      if (!menuEl.hidden && menuEl._mode === 'slash') {
+        if (e.key === 'ArrowDown') { e.preventDefault(); highlightMenu((menuIndex + 1) % menuItems.length); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); highlightMenu((menuIndex - 1 + menuItems.length) % menuItems.length); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') { if (menuItems.length) { e.preventDefault(); runMenuItem(menuIndex); } return; }
+        if (e.key === 'Escape') { e.preventDefault(); closeSlash(); return; }
+      }
+
+      if (e.key === 'Escape') {
+        if (openFloats.size) { hideAllFloats(); return; }
+        if (shell.classList.contains('is-fullscreen')) { toggleFullscreen(); return; }
+      }
+
+      if (primary && k === 'k') { e.preventDefault(); openLinkEditor(); return; }
+      if (primary && k === 'e') { e.preventDefault(); toggleInlineCode(); return; }
+      if (primary && e.shiftKey && k === 'x') { e.preventDefault(); exec('strikeThrough'); return; }
+      if (primary && e.altKey && /^[0-3]$/.test(e.key)) { e.preventDefault(); setBlock(['p', 'h1', 'h2', 'h3'][+e.key]); return; }
+
+      // Backspace at the start of a heading/quote turns it back into text
+      if (e.key === 'Backspace') {
+        const sel = window.getSelection();
+        const block = currentBlock();
+        if (sel.isCollapsed && block && /^(H[1-6]|BLOCKQUOTE|PRE)$/.test(block.nodeName)) {
+          const r = document.createRange();
+          r.setStart(block, 0);
+          r.setEnd(sel.anchorNode, sel.anchorOffset);
+          if (r.toString() === '') { e.preventDefault(); setBlock('p'); return; }
+        }
+      }
+      // Tab is NOT captured: keyboard users can always leave the editor.
+    });
+
+    // Checklist toggle
+    content.addEventListener('mousedown', (e) => {
+      const li = e.target.closest('ul.checklist > li');
+      if (li && e.offsetX < 22) {
+        e.preventDefault();
+        li.dataset.checked = li.dataset.checked === 'true' ? 'false' : 'true';
+        onChange();
+      }
+    });
+
+    // Link preview on click
+    content.addEventListener('click', (e) => {
+      const a = e.target.closest('a');
+      if (a && window.getSelection().isCollapsed) showLinkPreview(a);
+    });
+
+    // Selection tracking
+    let selTimer = null;
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selTimer);
+      selTimer = setTimeout(() => {
+        if (!selectionInEditor()) return;
+        updateState();
+        positionBubble();
+        updateHint();
+        if (slash && slashQuery() === null) closeSlash();
+        if (!previewEl.hidden && !closestInEditor('a')) hideFloat(previewEl);
+      }, 60);
+    });
+
+    // Close floats on outside click
+    document.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.maxi-float') || e.target.closest('.maxi-toolbar')) return;
+      [menuEl, colorEl, linkEl, gridEl, previewEl].forEach(hideFloat);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && openFloats.size && !content.contains(document.activeElement)) {
+        hideAllFloats();
+        restoreRange();
+      }
+      // Menu keyboard support when opened from the toolbar
+      if (!menuEl.hidden && menuEl._mode === 'dropdown') {
+        if (e.key === 'ArrowDown') { e.preventDefault(); highlightMenu((menuIndex + 1) % menuItems.length); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); highlightMenu((menuIndex - 1 + menuItems.length) % menuItems.length); }
+        if (e.key === 'Enter') { e.preventDefault(); runMenuItem(menuIndex); }
+      }
+    });
+    window.addEventListener('scroll', () => { positionBubble(); [menuEl, colorEl, gridEl, previewEl].forEach(hideFloat); }, { passive: true });
+    content.addEventListener('scroll', () => { positionBubble(); placeSlash(); }, { passive: true });
+    window.addEventListener('resize', () => hideAllFloats());
+
+    // ====================================================================
+    // State: active buttons, empty-line hint, stats, autosave
+    // ====================================================================
+    function updateState() {
+      document.querySelectorAll('.maxi-btn[data-cmd]').forEach(b => {
+        const c = COMMANDS[b.dataset.cmd];
+        if (c && c.state) {
+          let on = false;
+          try { on = !!c.state(); } catch (e) { /* unsupported */ }
+          b.setAttribute('aria-pressed', on);
+        }
+      });
+      const block = BLOCKS.find(b => b.id === currentBlockId());
+      document.querySelectorAll('[data-menu="block"] .label').forEach(l => l.textContent = block ? block.label : 'Text');
+      document.querySelectorAll('[data-menu="block"] .bt-icon').forEach(i => i.innerHTML = icon(block ? block.icon : 'pilcrow'));
+      const align = ALIGN.find(a => a.id === currentAlign()) || ALIGN[0];
+      const alignBtn = toolbar.querySelector('[data-menu="align"]');
+      alignBtn.firstElementChild.outerHTML = icon(align.icon);
+    }
+
+    function updateHint() {
+      content.querySelectorAll('[data-hint]').forEach(el => el.removeAttribute('data-hint'));
+      const block = currentBlock();
+      if (!block || block.textContent.trim() !== '' || block.querySelector('img')) return;
+      const labels = { H1: 'Heading 1', H2: 'Heading 2', H3: 'Heading 3', BLOCKQUOTE: 'Quote', PRE: 'Code', LI: 'List item' };
+      block.dataset.hint = labels[block.nodeName] || "Type '/' for commands";
+    }
+
+    let saveTimer = null;
+    function onChange() {
+      if (!content.firstElementChild) content.innerHTML = '<p><br></p>';
+      renderStatus(true);
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try { localStorage.setItem(STORAGE_KEY, content.innerHTML); } catch (e) { /* storage full or blocked */ }
+        renderStatus(false);
+      }, 700);
+    }
+
+    function renderStatus(saving) {
+      const text = content.innerText.replace(/​/g, '');
+      const words = (text.match(/\S+/g) || []).length;
+      const chars = text.replace(/\s/g, '').length;
+      const minutes = Math.max(1, Math.round(words / 220));
+      status.innerHTML = `
+        <span>${words.toLocaleString()} words</span>
+        <span>${chars.toLocaleString()} characters</span>
+        <span>${minutes} min read</span>
+        <span class="saved ${saving ? 'is-saving' : ''}"><span class="dot"></span>${saving ? 'Saving…' : 'Saved in this browser'}</span>`;
+    }
+
+    // ====================================================================
+    // Demo controls: theme + accent
+    // ====================================================================
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    let themeChoice = localStorage.getItem('maxi-prototype-theme') || 'system';
+    function applyTheme() {
+      const dark = themeChoice === 'dark' || (themeChoice === 'system' && media.matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeChoice === themeChoice));
+    }
+    media.addEventListener('change', applyTheme);
+    $('#theme-seg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-theme-choice]');
+      if (!b) return;
+      themeChoice = b.dataset.themeChoice;
+      localStorage.setItem('maxi-prototype-theme', themeChoice);
+      applyTheme();
+    });
+
+    const ACCENTS = [['Indigo', '#4f46e5'], ['Blue', '#2563eb'], ['Teal', '#0d9488'], ['Rose', '#e11d48'], ['Amber', '#d97706'], ['Graphite', '#3f3f46']];
+    let accent = localStorage.getItem('maxi-prototype-accent') || ACCENTS[0][1];
+    $('#accents').innerHTML = ACCENTS.map(([n, c]) => `<button style="background:${c}" data-accent="${c}" aria-label="${n}" title="${n}"></button>`).join('');
+    function applyAccent() {
+      document.documentElement.style.setProperty('--maxi-accent', accent);
+      document.querySelectorAll('[data-accent]').forEach(b => b.setAttribute('aria-pressed', b.dataset.accent === accent));
+    }
+    $('#accents').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-accent]');
+      if (!b) return;
+      accent = b.dataset.accent;
+      localStorage.setItem('maxi-prototype-accent', accent);
+      applyAccent();
+    });
+
+    // ====================================================================
+    // Initial content
+    // ====================================================================
+    const SAMPLE = `
+      <h1>A calmer way to write</h1>
+      <p>This is the proposed look for <strong>MaxiEditor 3</strong>. The toolbar is grouped by purpose, uses crisp built-in icons, and <em>collapses into a menu</em> on small screens. Try selecting this sentence to see the floating toolbar.</p>
+      <h2>Write without leaving the keyboard</h2>
+      <p>Start a new line and type <code>/</code> to open the command menu, or use Markdown: <code>#</code> for headings, <code>-</code> for bullets, <code>**bold**</code> for <strong>bold</strong>.</p>
+      <ul class="checklist">
+        <li data-checked="true">Grouped, responsive toolbar</li>
+        <li data-checked="true">Floating toolbar, slash commands and Markdown shortcuts</li>
+        <li data-checked="false">Rebuild on a proper document engine (Phase 2)</li>
+      </ul>
+      <blockquote>Good tools disappear. You notice the writing, not the editor.</blockquote>
+      <p>Links get an inline popover instead of a dialog — click <a href="https://github.com/Williamug/maxi-editor">this link</a> to see it. Colours and highlights live in one <mark>compact picker</mark>.</p>
+      <table>
+        <thead><tr><th>Feature</th><th>v2 today</th><th>v3 proposal</th></tr></thead>
+        <tbody>
+          <tr><td>Dialogs</td><td>Modals and alerts</td><td>Inline popovers and toasts</td></tr>
+          <tr><td>Themes</td><td>Light only</td><td>Light, dark, system, any accent</td></tr>
+          <tr><td>Icons</td><td>Loaded from a CDN</td><td>Built in</td></tr>
+        </tbody>
+      </table>
+      <p>Paste or drop an image anywhere to add it with a caption.</p>
+    `;
+
+    function loadContent(html) {
+      content.innerHTML = html;
+      onChange();
+    }
+
+    $('#reset-demo').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      loadContent(SAMPLE);
+      toast('Content reset');
+    });
+
+    applyTheme();
+    applyAccent();
+    loadContent(localStorage.getItem(STORAGE_KEY) || SAMPLE);
+    renderStatus(false);
+    updateState();
+  })();
+  </script>
+</body>
+</html>

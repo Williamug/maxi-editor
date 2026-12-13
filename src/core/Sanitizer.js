@@ -1,62 +1,99 @@
 /**
  * HTML Sanitizer
- * Provides XSS protection for editor content using DOMPurify
+ * Provides XSS protection for editor content using DOMPurify, with a hardened
+ * allowlist-based fallback for environments where DOMPurify cannot run.
  */
 
-// Try to import DOMPurify (works in both Node and browser)
-let DOMPurify;
-try {
-  // For bundled/Node environments
-  DOMPurify = require('dompurify');
-} catch (e) {
-  // For browser environments, DOMPurify should be loaded globally
-  if (typeof window !== 'undefined' && window.DOMPurify) {
-    DOMPurify = window.DOMPurify;
-  }
+import DOMPurify from 'dompurify';
+
+/**
+ * Characters browsers silently drop or ignore when parsing a URL
+ * (ASCII control characters, whitespace, and C1 controls). They must be
+ * removed before inspecting a URL's protocol, otherwise
+ * `java&#x09;script:` would slip past a naive `startsWith` check.
+ */
+// eslint-disable-next-line no-control-regex
+const URL_IGNORED_CHARS = /[\u0000- \u007f-\u009f]/g;
+
+const SAFE_LINK_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:'];
+const SAFE_DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|bmp);base64,/;
+
+/**
+ * Checks whether a URL attribute value is safe to keep.
+ * Allows relative URLs and an explicit protocol allowlist.
+ * @param {string} value - Raw attribute value
+ * @param {Object} [options]
+ * @param {boolean} [options.allowDataImage=false] - Permit base64 raster images
+ * @returns {boolean}
+ */
+export function isSafeURL(value, { allowDataImage = false } = {}) {
+  if (typeof value !== 'string') return false;
+
+  const normalized = value.replace(URL_IGNORED_CHARS, '').toLowerCase();
+  if (normalized === '') return true;
+
+  if (allowDataImage && SAFE_DATA_IMAGE.test(normalized)) return true;
+
+  // A protocol is whatever precedes the first ':' before any '/', '?' or '#'.
+  const protocolMatch = normalized.match(/^([^/?#]*?):/);
+  if (!protocolMatch) return true; // Relative URL, fragment, or query
+
+  return SAFE_LINK_PROTOCOLS.includes(`${protocolMatch[1]}:`);
 }
 
 export class Sanitizer {
+  /**
+   * @param {Object} [options]
+   * @param {boolean} [options.useDOMPurify=true] - Use DOMPurify when the environment supports it
+   * @param {string[]} [options.allowedTags]
+   * @param {Object<string, string[]>} [options.allowedAttributes]
+   * @param {string[]} [options.allowedStyles]
+   * @param {Object} [options.domPurifyConfig] - Extra DOMPurify configuration
+   */
   constructor(options = {}) {
-    this.useDOMPurify = options.useDOMPurify !== false && !!DOMPurify;
+    this.useDOMPurify = options.useDOMPurify !== false && Sanitizer.isDOMPurifyAvailable();
 
-    // Define allowed tags and attributes (fallback for custom sanitizer)
     this.allowedTags = options.allowedTags || [
       'p', 'div', 'span', 'br',
-      'b', 'strong', 'i', 'em', 'u', 's', 'mark',
+      'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'mark', 'font',
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
       'ul', 'ol', 'li',
       'a', 'img',
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
-      'blockquote', 'pre', 'code'
+      'blockquote', 'pre', 'code', 'hr'
     ];
 
     this.allowedAttributes = options.allowedAttributes || {
       'a': ['href', 'title', 'target', 'rel'],
-      'img': ['src', 'alt', 'title', 'width', 'height'],
+      'img': ['src', 'alt', 'title', 'width', 'height', 'style'],
       'span': ['style'],
+      'mark': ['style'],
+      'font': ['color', 'face'],
       'div': ['style'],
-      'p': ['style'],
-      'td': ['colspan', 'rowspan'],
-      'th': ['colspan', 'rowspan']
+      'p': ['style', 'data-indent'],
+      'h1': ['style', 'data-indent'], 'h2': ['style', 'data-indent'], 'h3': ['style', 'data-indent'],
+      'h4': ['style', 'data-indent'], 'h5': ['style', 'data-indent'], 'h6': ['style', 'data-indent'],
+      'li': ['style', 'data-checked'],
+      'ul': ['data-type'],
+      'ol': ['start'],
+      'table': ['style', 'border'],
+      'td': ['colspan', 'rowspan', 'style', 'data-colwidth'],
+      'th': ['colspan', 'rowspan', 'style', 'data-colwidth']
     };
 
     this.allowedStyles = options.allowedStyles || [
       'color', 'background-color', 'font-size', 'font-family',
-      'text-align', 'margin-left', 'padding'
+      'font-weight', 'font-style', 'text-decoration', 'text-decoration-line',
+      'text-align', 'margin-left', 'padding', 'border', 'border-collapse',
+      'width', 'max-width', 'height'
     ];
 
-    // Configure DOMPurify if available
     if (this.useDOMPurify) {
       this.domPurifyConfig = {
         ALLOWED_TAGS: this.allowedTags,
         ALLOWED_ATTR: this._getAllowedAttrs(),
         ALLOW_DATA_ATTR: false,
         KEEP_CONTENT: true,
-        RETURN_DOM: false,
-        RETURN_DOM_FRAGMENT: false,
-        RETURN_DOM_IMPORT: false,
-        FORCE_BODY: false,
-        SANITIZE_DOM: true,
         ...options.domPurifyConfig
       };
     }
@@ -84,32 +121,29 @@ export class Sanitizer {
       return '';
     }
 
-    // Use DOMPurify if available
-    if (this.useDOMPurify && DOMPurify) {
+    if (this.useDOMPurify) {
       try {
         return DOMPurify.sanitize(html, this.domPurifyConfig);
       } catch (error) {
-        console.warn('DOMPurify sanitization failed, falling back to custom sanitizer:', error);
-        return this._customSanitize(html);
+        console.warn('DOMPurify sanitization failed, falling back to built-in sanitizer:', error);
       }
     }
 
-    // Fallback to custom sanitizer
     return this._customSanitize(html);
   }
 
   /**
-   * Custom sanitization (fallback when DOMPurify is not available)
+   * Built-in sanitization (fallback when DOMPurify is unavailable).
+   * Parses into an inert document so nothing executes during parsing.
    * @param {string} html - HTML to sanitize
    * @returns {string} - Sanitized HTML
    * @private
    */
   _customSanitize(html) {
-    // Create a temporary container
-    const temp = document.createElement('div');
+    const doc = document.implementation.createHTMLDocument('');
+    const temp = doc.createElement('div');
     temp.innerHTML = html;
 
-    // Recursively clean the DOM
     this._cleanNode(temp);
 
     return temp.innerHTML;
@@ -121,16 +155,21 @@ export class Sanitizer {
    * @private
    */
   _cleanNode(node) {
-    // Process child nodes first (bottom-up)
     const children = Array.from(node.childNodes);
 
     for (const child of children) {
-      if (child.nodeType === 1) { // Element node
+      if (child.nodeType === 1) {
         const tagName = child.tagName.toLowerCase();
 
-        // Remove disallowed tags
+        // Drop dangerous elements together with their content
+        if (['script', 'style', 'iframe', 'object', 'embed', 'template', 'noscript'].includes(tagName)) {
+          node.removeChild(child);
+          continue;
+        }
+
+        // Unwrap other disallowed tags but keep their (cleaned) children
         if (!this.allowedTags.includes(tagName)) {
-          // Move children up before removing
+          this._cleanNode(child);
           while (child.firstChild) {
             node.insertBefore(child.firstChild, child);
           }
@@ -138,15 +177,10 @@ export class Sanitizer {
           continue;
         }
 
-        // Clean attributes
         this._cleanAttributes(child);
-
-        // Recursively clean children
         this._cleanNode(child);
-      } else if (child.nodeType === 3) { // Text node
-        // Text nodes are safe, keep as is
-      } else {
-        // Remove other node types (comments, etc.)
+      } else if (child.nodeType !== 3) {
+        // Remove comments, processing instructions, etc.
         node.removeChild(child);
       }
     }
@@ -161,44 +195,24 @@ export class Sanitizer {
     const tagName = element.tagName.toLowerCase();
     const allowedAttrs = this.allowedAttributes[tagName] || [];
 
-    // Get all attributes
-    const attributes = Array.from(element.attributes);
-
-    for (const attr of attributes) {
+    for (const attr of Array.from(element.attributes)) {
       const attrName = attr.name.toLowerCase();
 
-      // Remove event handlers
-      if (attrName.startsWith('on')) {
+      if (attrName.startsWith('on') || !allowedAttrs.includes(attrName)) {
         element.removeAttribute(attr.name);
         continue;
       }
 
-      // Check if attribute is allowed
-      if (!allowedAttrs.includes(attrName)) {
+      if (attrName === 'href' && !isSafeURL(attr.value)) {
         element.removeAttribute(attr.name);
         continue;
       }
 
-      // Special handling for href (prevent javascript:, data:, etc.)
-      if (attrName === 'href') {
-        const href = attr.value.toLowerCase().trim();
-        if (href.startsWith('javascript:') ||
-          href.startsWith('data:') ||
-          href.startsWith('vbscript:')) {
-          element.removeAttribute(attr.name);
-        }
+      if (attrName === 'src' && !isSafeURL(attr.value, { allowDataImage: true })) {
+        element.removeAttribute(attr.name);
+        continue;
       }
 
-      // Special handling for src
-      if (attrName === 'src') {
-        const src = attr.value.toLowerCase().trim();
-        if (src.startsWith('javascript:') ||
-          src.startsWith('vbscript:')) {
-          element.removeAttribute(attr.name);
-        }
-      }
-
-      // Clean style attribute
       if (attrName === 'style') {
         this._cleanStyleAttribute(element);
       }
@@ -206,7 +220,7 @@ export class Sanitizer {
   }
 
   /**
-   * Cleans style attribute
+   * Keeps only allowlisted CSS properties without url()/expression() values
    * @param {HTMLElement} element - Element with style attribute
    * @private
    */
@@ -214,46 +228,51 @@ export class Sanitizer {
     const style = element.style;
     const cleanedStyles = {};
 
-    // Get all style properties
     for (let i = 0; i < style.length; i++) {
       const prop = style[i];
-      if (this.allowedStyles.includes(prop)) {
-        cleanedStyles[prop] = style.getPropertyValue(prop);
+      const value = style.getPropertyValue(prop);
+      if (this.allowedStyles.includes(prop) && !/url\(|expression\(/i.test(value)) {
+        cleanedStyles[prop] = value;
       }
     }
 
-    // Clear all styles
     element.removeAttribute('style');
 
-    // Re-apply only allowed styles
     for (const [prop, value] of Object.entries(cleanedStyles)) {
       element.style.setProperty(prop, value);
     }
   }
 
   /**
-   * Sanitizes text for use in attributes
-   * @param {string} text - Text to sanitize
-   * @returns {string} - Sanitized text
+   * Escapes text for safe use inside an HTML attribute or text node
+   * @param {string} text - Text to escape
+   * @returns {string} - Escaped text
    */
   sanitizeAttribute(text) {
-    if (!text) return '';
-    return text.replace(/[<>"']/g, (char) => {
-      const entities = {
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      };
-      return entities[char] || char;
-    });
+    return escapeHTML(text);
   }
 
   /**
-   * Checks if DOMPurify is available
+   * Checks if DOMPurify can run in this environment
    * @returns {boolean}
    */
   static isDOMPurifyAvailable() {
-    return !!DOMPurify;
+    return !!(DOMPurify && DOMPurify.isSupported);
   }
+}
+
+/**
+ * Escapes the five HTML-significant characters
+ * @param {*} text - Value to escape (coerced to string)
+ * @returns {string}
+ */
+export function escapeHTML(text) {
+  if (text === null || text === undefined) return '';
+  return String(text).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
 }

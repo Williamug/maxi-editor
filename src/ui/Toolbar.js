@@ -1,293 +1,300 @@
 /**
- * Toolbar Component
- * Manages the editor toolbar with buttons and controls
+ * Toolbar
+ *
+ * Renders the configured items, keeps their state in sync with the editor,
+ * supports roving-tabindex keyboard navigation, and moves items that do not
+ * fit into a "More" menu.
  */
 
-import { debounce } from '../utils/dom.js';
+import { icon } from './icons.js';
+import { Menu } from './Popover.js';
+import { ITEM_ALIASES, tooltip } from './toolbarItems.js';
+import { escapeHTML } from '../core/Sanitizer.js';
 
 export class Toolbar {
-  constructor(editor, config) {
+  /**
+   * @param {MaxiEditor} editor
+   * @param {string[]} names - Toolbar config ('|' inserts a separator)
+   * @param {{className?: string, label?: string, overflow?: boolean}} options
+   */
+  constructor(editor, names = [], { className = 'maxi-toolbar', label = 'Formatting', overflow = true } = {}) {
     this.editor = editor;
-    this.config = config;
+    this.names = names;
+    this.options = { className, label, overflow };
     this.element = null;
-    this.buttons = new Map();
-    this._boundUpdateState = null;
+    this.entries = [];          // { name, def, button } in display order
+    this.buttons = new Map();   // name -> button (v2 compatibility)
+    this.menu = null;
+    this.moreButton = null;
+    this._resizeObserver = null;
+    this._overflowFrame = null;
   }
 
-  /**
-   * Creates and renders the toolbar
-   */
+  /** Builds the toolbar DOM. Call after plugins have registered their items. */
   create() {
-    this.element = document.createElement('div');
-    this.element.classList.add('maxi-toolbar');
-    this.element.setAttribute('role', 'toolbar');
-    this.element.setAttribute('aria-label', 'Text formatting toolbar');
+    const el = document.createElement('div');
+    el.className = this.options.className;
+    el.setAttribute('role', 'toolbar');
+    el.setAttribute('aria-label', this.options.label);
+    this.element = el;
+    this.menu = new Menu(this.editor, { label: 'Options' });
 
-    // Icon mapping for tools
-    const iconMap = {
-      undo: '<i class="bi bi-arrow-counterclockwise"></i>',
-      redo: '<i class="bi bi-arrow-clockwise"></i>',
-      bold: '<i class="bi bi-type-bold"></i>',
-      italic: '<i class="bi bi-type-italic"></i>',
-      underline: '<i class="bi bi-type-underline"></i>',
-      highlight: '<i class="bi bi-brush"></i>',
-      strikethrough: '<i class="bi bi-type-strikethrough"></i>',
-      insertLink: '<i class="bi bi-link"></i>',
-      removeLink: '<i class="bi bi-link-45deg"></i>',
-      justifyLeft: '<i class="bi bi-text-left"></i>',
-      justifyCenter: '<i class="bi bi-text-center"></i>',
-      justifyRight: '<i class="bi bi-text-right"></i>',
-      insertUnorderedList: '<i class="bi bi-list-task"></i>',
-      insertOrderedList: '<i class="bi bi-list-ol"></i>',
-      indent: '<i class="bi bi-text-indent-left"></i>',
-      outdent: '<i class="bi bi-text-indent-right"></i>',
-      table: '<i class="bi bi-table"></i>',
-      insertTable: '<i class="bi bi-table"></i>',
-      textColor: '<i class="bi bi-palette"></i>',
-      backgroundColor: '<i class="bi bi-paint-bucket"></i>',
-      image: '<i class="bi bi-image"></i>',
-      insertImage: '<i class="bi bi-image"></i>'
-    };
+    const explicitSeparators = this.names.includes('|');
+    let lastGroup = null;
+    let first = true;
 
-    // Tooltip mapping for tools
-    const tooltipsMap = {
-      undo: 'Undo (Ctrl+Z)',
-      redo: 'Redo (Ctrl+Shift+Z)',
-      bold: 'Bold (Ctrl+B)',
-      italic: 'Italic (Ctrl+I)',
-      underline: 'Underline (Ctrl+U)',
-      highlight: 'Highlight Text',
-      insertLink: 'Insert Link (Ctrl+K)',
-      removeLink: 'Remove Link',
-      strikethrough: 'Strikethrough',
-      justifyLeft: 'Align Left',
-      justifyCenter: 'Align Center',
-      justifyRight: 'Align Right',
-      insertUnorderedList: 'Bullet List',
-      insertOrderedList: 'Numbered List',
-      indent: 'Increase Indent',
-      outdent: 'Decrease Indent',
-      table: 'Insert Table',
-      insertTable: 'Insert Table',
-      textColor: 'Text Color',
-      backgroundColor: 'Background Color',
-      image: 'Insert Image',
-      insertImage: 'Insert Image'
-    };
+    this.names.forEach((rawName) => {
+      if (rawName === '|') {
+        this._addSeparator();
+        return;
+      }
+      const name = this.editor.toolbarItems.has(rawName) ? rawName : (ITEM_ALIASES[rawName] || rawName);
+      let def = this.editor.toolbarItems.get(name);
 
-    // Create toolbar items
-    this.config.toolbar.forEach((tool, index) => {
-      // Handle heading selector
-      if (tool === 'headingSelector') {
-        const headingSelector = this._createHeadingSelector();
-        this.element.appendChild(headingSelector);
+      if (!def && this.editor.commandRegistry.has(rawName)) {
+        // A command without a toolbar definition gets a plain text button
+        def = { label: rawName, group: 'custom', command: rawName };
+      }
+      if (!def) {
+        console.warn(`MaxiEditor: toolbar item "${rawName}" is not available. Did you add its plugin?`);
         return;
       }
 
-      // Handle font selector
-      if (tool === 'fontSelector') {
-        const fontSelector = this._createFontSelector();
-        this.element.appendChild(fontSelector);
+      if (!explicitSeparators && !first && def.group !== lastGroup) this._addSeparator();
+      lastGroup = def.group;
+      first = false;
+
+      const button = this._createButton(rawName, def);
+      el.appendChild(button);
+      this.entries.push({ name: rawName, def, button });
+      this.buttons.set(rawName, button);
+    });
+
+    // "More" button for items that do not fit
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'maxi-btn maxi-more';
+    more.hidden = true;
+    more.tabIndex = -1;
+    more.setAttribute('aria-label', 'More formatting options');
+    more.setAttribute('aria-haspopup', 'menu');
+    more.setAttribute('aria-expanded', 'false');
+    more.dataset.tip = 'More';
+    more.innerHTML = icon('more');
+    more.addEventListener('click', () => this._openMoreMenu());
+    if (this.options.overflow) {
+      el.appendChild(more);
+      this.moreButton = more;
+    }
+
+    const firstButton = el.querySelector('.maxi-btn');
+    if (firstButton) firstButton.tabIndex = 0;
+
+    el.addEventListener('mousedown', (e) => {
+      // Keep the editor selection when pressing toolbar buttons
+      if (e.target.closest('.maxi-btn')) e.preventDefault();
+    });
+    el.addEventListener('keydown', (e) => this._onKeyDown(e));
+
+    if (this.options.overflow && typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver(() => this.scheduleOverflowCheck());
+      this._resizeObserver.observe(el);
+    }
+
+    return el;
+  }
+
+  _addSeparator() {
+    const last = this.element.lastElementChild;
+    if (!last || last.classList.contains('maxi-sep')) return;
+    const sep = document.createElement('span');
+    sep.className = 'maxi-sep';
+    sep.setAttribute('role', 'separator');
+    sep.setAttribute('aria-orientation', 'vertical');
+    this.element.appendChild(sep);
+  }
+
+  _createButton(name, def) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `maxi-btn ${def.className || ''}`.trim();
+    button.dataset.command = name;
+    button.tabIndex = -1;
+    const label = tooltip(def);
+    button.setAttribute('aria-label', label);
+    button.dataset.tip = label;
+
+    const isDropdown = typeof def.menu === 'function';
+    const lead = def.icon ? icon(def.icon) : '';
+    const text = def.className && def.className.includes('maxi-btn-wide') ? '<span class="maxi-btn-label"></span>' : '';
+    const fallbackText = !def.icon && !def.render ? `<span class="maxi-btn-label">${escapeHTML(def.label)}</span>` : '';
+    button.innerHTML = `<span class="maxi-btn-lead">${lead}</span>${text}${fallbackText}${isDropdown ? icon('chevron', 'maxi-chevron') : ''}`;
+
+    if (isDropdown || def.opensPopover) {
+      button.setAttribute('aria-haspopup', isDropdown ? 'menu' : 'dialog');
+      button.setAttribute('aria-expanded', 'false');
+    }
+    if (def.isActive) button.setAttribute('aria-pressed', 'false');
+
+    button.addEventListener('click', () => this._activate(name, def, button));
+    return button;
+  }
+
+  _activate(name, def, button) {
+    if (button.disabled) return;
+    if (typeof def.menu === 'function') {
+      if (this.menu.isOpen && this.menu.popover.anchor === button) {
+        this.menu.close();
         return;
       }
-
-      // Create button for other tools
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.classList.add('maxi-toolbar-btn');
-      button.innerHTML = iconMap[tool] || tool;
-      button.setAttribute('data-command', tool);
-      button.setAttribute('title', tooltipsMap[tool] || tool);
-      button.setAttribute('aria-label', tooltipsMap[tool] || tool);
-      button.setAttribute('tabindex', index === 0 ? '0' : '-1');
-
-      button.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.editor.executeCommand(tool);
-      });
-
-      this.buttons.set(tool, button);
-      this.element.appendChild(button);
-    });
-
-    // Add keyboard navigation
-    this._addKeyboardNavigation();
-
-    // Insert toolbar before editor
-    this.editor.element.before(this.element);
-
-    // Set up state tracking with debouncing
-    this._boundUpdateState = debounce(() => {
-      this.updateState();
-    }, 50);
-
-    document.addEventListener('selectionchange', this._boundUpdateState);
+      this.menu.open(button, def.menu(this.editor));
+      return;
+    }
+    if (typeof def.run === 'function') {
+      def.run(this.editor, button);
+      return;
+    }
+    if (def.command) this.editor.executeCommand(def.command, def.value === undefined ? null : def.value);
   }
 
-  /**
-   * Creates heading selector dropdown
-   * @private
-   */
-  _createHeadingSelector() {
-    const select = document.createElement('select');
-    select.classList.add('maxi-toolbar-select');
-    select.setAttribute('aria-label', 'Text style');
-    select.innerHTML = `
-      <option value="p">Normal</option>
-      <option value="H1">Heading 1</option>
-      <option value="H2">Heading 2</option>
-      <option value="H3">Heading 3</option>
-      <option value="H4">Heading 4</option>
-      <option value="H5">Heading 5</option>
-      <option value="H6">Heading 6</option>
-    `;
-
-    select.addEventListener('change', (e) => {
-      this.editor.executeCommand('formatBlock', e.target.value);
-      this.editor.element.focus();
-    });
-
-    return select;
-  }
-
-  /**
-   * Creates font selector dropdown
-   * @private
-   */
-  _createFontSelector() {
-    const select = document.createElement('select');
-    select.classList.add('maxi-toolbar-select');
-    select.setAttribute('aria-label', 'Font family');
-    select.innerHTML = `
-      <option value="Arial">Arial</option>
-      <option value="Times New Roman">Times New Roman</option>
-      <option value="Courier New">Courier New</option>
-      <option value="Georgia">Georgia</option>
-      <option value="Verdana">Verdana</option>
-    `;
-
-    select.addEventListener('change', (e) => {
-      this.editor.executeCommand('fontName', e.target.value);
-      this.editor.element.focus();
-    });
-
-    return select;
-  }
-
-  /**
-   * Adds keyboard navigation to toolbar
-   * @private
-   */
-  _addKeyboardNavigation() {
-    this.element.addEventListener('keydown', (e) => {
-      const buttons = Array.from(this.element.querySelectorAll('button, select'));
-      const currentIndex = buttons.indexOf(document.activeElement);
-
-      if (currentIndex === -1) return;
-
-      let nextIndex = currentIndex;
-
-      switch (e.key) {
-        case 'ArrowRight':
-          e.preventDefault();
-          nextIndex = (currentIndex + 1) % buttons.length;
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
-          break;
-        case 'Home':
-          e.preventDefault();
-          nextIndex = 0;
-          break;
-        case 'End':
-          e.preventDefault();
-          nextIndex = buttons.length - 1;
-          break;
-        default:
-          return;
-      }
-
-      // Update tabindex
-      buttons.forEach((btn, idx) => {
-        btn.setAttribute('tabindex', idx === nextIndex ? '0' : '-1');
-      });
-
-      buttons[nextIndex].focus();
-    });
-  }
-
-  /**
-   * Updates toolbar button states based on current selection
-   */
-  updateState() {
-    const commands = ['bold', 'italic', 'underline', 'strikethrough'];
-
-    commands.forEach(cmd => {
-      const button = this.buttons.get(cmd);
-      if (button) {
-        try {
-          const isActive = document.queryCommandState(cmd);
-          if (isActive) {
-            button.classList.add('active');
-            button.setAttribute('aria-pressed', 'true');
-          } else {
-            button.classList.remove('active');
-            button.setAttribute('aria-pressed', 'false');
-          }
-        } catch (e) {
-          // Some commands may not be supported
-        }
+  _openMoreMenu() {
+    if (this.menu.isOpen && this.menu.popover.anchor === this.moreButton) {
+      this.menu.close();
+      return;
+    }
+    const items = [];
+    this.entries.filter(e => e.button.hidden).forEach(({ name, def, button }) => {
+      if (typeof def.menu === 'function') {
+        items.push({ type: 'label', label: def.label });
+        def.menu(this.editor).forEach(item => items.push(item));
+      } else {
+        items.push({
+          label: def.label,
+          icon: def.icon,
+          disabled: button.disabled,
+          checked: def.isActive ? !!def.isActive(this.editor) : undefined,
+          // Popover-based items anchor to the visible "More" button
+          run: () => (typeof def.run === 'function' ? def.run(this.editor, this.moreButton) : this._activate(name, def, button))
+        });
       }
     });
+    this.menu.open(this.moreButton, items);
+  }
+
+  /** Buttons that can take focus: shown and enabled */
+  _visibleButtons() {
+    return [...this.element.querySelectorAll('.maxi-btn')].filter(b => !b.hidden && !b.disabled);
   }
 
   /**
-   * Gets a button element by command name
-   * @param {string} command - Command name
-   * @returns {HTMLElement|null}
+   * Keeps exactly one tab stop, on a focusable button. A disabled button
+   * cannot take focus, so leaving the tab stop on one (e.g. Undo in a new
+   * document) would make the whole toolbar unreachable with Tab.
    */
+  _ensureTabStop() {
+    const focusable = this._visibleButtons();
+    if (!focusable.length || focusable.some(b => b.tabIndex === 0)) return;
+    this.element.querySelectorAll('.maxi-btn').forEach(b => { b.tabIndex = -1; });
+    focusable[0].tabIndex = 0;
+  }
+
+  _onKeyDown(e) {
+    const buttons = this._visibleButtons();
+    const index = buttons.indexOf(document.activeElement);
+    if (index < 0) return;
+    let next = null;
+    if (e.key === 'ArrowRight') next = buttons[(index + 1) % buttons.length];
+    else if (e.key === 'ArrowLeft') next = buttons[(index - 1 + buttons.length) % buttons.length];
+    else if (e.key === 'Home') next = buttons[0];
+    else if (e.key === 'End') next = buttons[buttons.length - 1];
+    else if (e.key === 'ArrowDown' && document.activeElement.getAttribute('aria-haspopup') === 'menu') {
+      e.preventDefault();
+      document.activeElement.click();
+      return;
+    }
+    if (!next) return;
+    e.preventDefault();
+    buttons.forEach(b => { b.tabIndex = -1; });
+    next.tabIndex = 0;
+    next.focus();
+  }
+
+  /** Syncs active/disabled state and dynamic labels with the editor state */
+  update() {
+    if (!this.element) return;
+    const readOnly = this.editor.isReadOnly();
+    this.entries.forEach(({ def, button }) => {
+      const enabled = (readOnly && !def.alwaysEnabled) ? false : (def.isEnabled ? safe(() => def.isEnabled(this.editor), true) : true);
+      button.disabled = !enabled;
+      button.setAttribute('aria-disabled', String(!enabled));
+      if (def.isActive) button.setAttribute('aria-pressed', String(!!safe(() => def.isActive(this.editor), false)));
+      if (def.render) safe(() => def.render(button, this.editor));
+    });
+    if (this.moreButton) this.moreButton.disabled = readOnly;
+    this._ensureTabStop();
+  }
+
+  scheduleOverflowCheck() {
+    if (this._overflowFrame) return;
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+    this._overflowFrame = raf(() => {
+      this._overflowFrame = null;
+      this.updateOverflow();
+    });
+  }
+
+  /** Hides trailing items that do not fit and shows the "More" button */
+  updateOverflow() {
+    const el = this.element;
+    if (!el || !el.isConnected || !this.moreButton) return;
+    this.entries.forEach(e => { e.button.hidden = false; });
+    el.querySelectorAll('.maxi-sep').forEach(s => { s.hidden = false; });
+    this.moreButton.hidden = true;
+
+    const available = el.clientWidth;
+    if (!available || el.scrollWidth <= available) return;
+
+    this.moreButton.hidden = false;
+    for (let i = this.entries.length - 1; i >= 0 && el.scrollWidth > available; i--) {
+      const button = this.entries[i].button;
+      button.hidden = true;
+      // Drop the separator that now trails the visible items
+      let prev = button.previousElementSibling;
+      while (prev && prev.hidden) prev = prev.previousElementSibling;
+      if (prev && prev.classList.contains('maxi-sep')) prev.hidden = true;
+    }
+
+    this._ensureTabStop();
+  }
+
   getButton(command) {
     return this.buttons.get(command) || null;
   }
 
-  /**
-   * Enables a toolbar button
-   * @param {string} command - Command name
-   */
   enableButton(command) {
-    const button = this.buttons.get(command);
-    if (button) {
-      button.disabled = false;
-      button.setAttribute('aria-disabled', 'false');
-    }
+    const button = this.getButton(command);
+    if (button) { button.disabled = false; button.setAttribute('aria-disabled', 'false'); }
   }
 
-  /**
-   * Disables a toolbar button
-   * @param {string} command - Command name
-   */
   disableButton(command) {
-    const button = this.buttons.get(command);
-    if (button) {
-      button.disabled = true;
-      button.setAttribute('aria-disabled', 'true');
-    }
+    const button = this.getButton(command);
+    if (button) { button.disabled = true; button.setAttribute('aria-disabled', 'true'); }
   }
 
-  /**
-   * Cleanup - removes event listeners
-   */
   destroy() {
-    if (this._boundUpdateState) {
-      document.removeEventListener('selectionchange', this._boundUpdateState);
-    }
-
-    if (this.element && this.element.parentNode) {
-      this.element.parentNode.removeChild(this.element);
-    }
-
+    if (this._resizeObserver) this._resizeObserver.disconnect();
+    if (this.menu) this.menu.destroy();
+    if (this.element) this.element.remove();
     this.buttons.clear();
+    this.entries = [];
     this.element = null;
+  }
+}
+
+function safe(fn, fallback) {
+  try {
+    return fn();
+  } catch (e) {
+    return fallback;
   }
 }

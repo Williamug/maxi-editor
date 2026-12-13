@@ -1,64 +1,32 @@
 /**
  * Highlight Plugin
- * Adds text highlighting functionality with color picker
+ * Toolbar item: 'highlight'. Command: 'highlight' (opens the picker) or
+ * 'highlight' with a value, e.g. executeCommand('highlight', '#fef08a').
  */
 
-import { ColorPicker } from '../ui/ColorPicker.js';
+import { isMarkActive } from '../core/commands.js';
+import { getColorPicker, anchorFor } from './shared.js';
 
 export class HighlightPlugin {
   static init(editor) {
-    let colorPicker = null;
+    const picker = getColorPicker(editor);
+    picker.addMode('highlight');
 
-    editor.registerCommand('highlight', () => {
-      // Create color picker if it doesn't exist
-      if (!colorPicker) {
-        colorPicker = new ColorPicker((color) => {
-          // Apply highlight color
-          const selection = window.getSelection();
-          if (!selection.rangeCount) return;
-
-          const range = selection.getRangeAt(0);
-          if (range.collapsed) {
-            alert('Please select some text to highlight');
-            return;
-          }
-
-          const span = document.createElement('span');
-          span.style.backgroundColor = color;
-
-          try {
-            range.surroundContents(span);
-          } catch (error) {
-            // Fallback: wrap selected content
-            const contents = range.extractContents();
-            span.appendChild(contents);
-            range.insertNode(span);
-          }
-
-          // Restore selection
-          selection.removeAllRanges();
-          const newRange = document.createRange();
-          newRange.selectNodeContents(span);
-          selection.addRange(newRange);
-
-          editor.element.focus();
-        }, editor.config.colorPalette); // Use customizable palette
-      }
-
-      // Get the button element
-      const button = editor.toolbar.element.querySelector('[data-command="highlight"]');
-      if (button) {
-        colorPicker.show(button);
-      }
+    editor.registerCommand('highlight', (value) => {
+      if (value !== null && value !== undefined) return editor.executeCommand('setHighlight', value);
+      picker.toggle(anchorFor(editor, 'highlight'), 'highlight');
+      return true;
     });
 
-    // Cleanup when editor is destroyed
-    const originalDestroy = editor.destroy.bind(editor);
-    editor.destroy = () => {
-      if (colorPicker) {
-        colorPicker.destroy();
-      }
-      originalDestroy();
-    };
+    editor.registerToolbarItem('highlight', {
+      label: 'Highlight',
+      icon: 'highlight',
+      group: 'color',
+      opensPopover: true,
+      run: (ed, button) => picker.toggle(button, 'highlight'),
+      isActive: (ed) => isMarkActive(ed.state, ed.schema.marks.highlight)
+    });
   }
 }
+
+export default HighlightPlugin;

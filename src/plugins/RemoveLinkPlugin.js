@@ -1,16 +1,23 @@
 /**
  * Remove Link Plugin
- * Removes hyperlinks from selected text
+ * Toolbar item and command: 'removeLink'. Removes the link at the cursor or
+ * across the selection.
  */
+
+import { isMarkActive } from '../core/commands.js';
 
 export class RemoveLinkPlugin {
   static init(editor) {
-    editor.registerCommand('removeLink', () => {
-      try {
-        document.execCommand('unlink', false, null);
-      } catch (error) {
-        console.error('Failed to remove link:', error);
-      }
+    editor.registerCommand('removeLink', () => editor.executeCommand('unsetLink'));
+
+    editor.registerToolbarItem('removeLink', {
+      label: 'Remove link',
+      icon: 'unlink',
+      group: 'link',
+      command: 'removeLink',
+      isEnabled: (ed) => isMarkActive(ed.state, ed.schema.marks.link)
     });
   }
 }
+
+export default RemoveLinkPlugin;
