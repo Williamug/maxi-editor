@@ -49,9 +49,10 @@ jobs:
             exit 1
           fi
 
-      # Trusted publishing needs npm 11.5.1 or newer; Node 20 ships npm 10
+      # Trusted publishing needs npm 11.5.1 or newer; Node 20 ships npm 10.
+      # Pinned to npm 11: npm 12 and later no longer support Node 20.
       - name: Update npm
-        run: npm install -g npm@latest
+        run: npm install -g "npm@^11.5.1" && npm --version
 
       - name: Publish
         run: npm publish
