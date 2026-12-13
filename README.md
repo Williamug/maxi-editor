@@ -273,7 +273,7 @@ npm run build     # build dist/
 
 The first time you run the browser tests, install Chromium with `npx playwright install chromium`.
 
-The `examples/` folder has a playground with every plugin enabled, theme and read-only switches, live HTML/JSON output and built-in XSS checks, plus a memory/performance test page.
+`examples/showcase.html` shows the editor with a realistic document and one-click scenes (floating toolbar, slash menu, colours, links, images, tables, task lists) in both themes; it is the page used for the README screenshots. The `examples/` folder also has a playground with every plugin enabled, theme and read-only switches, live HTML/JSON output and built-in XSS checks, plus a memory/performance test page.
 
 `dist/` is committed so the jsDelivr GitHub CDN can serve it. Run `npm run build` and commit the result when you change `src/`; CI fails if `dist/` is out of date.
 
