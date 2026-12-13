@@ -124,10 +124,21 @@ export class KeyboardHandler {
       bindings[key] = () => {
         if (typeof command === 'function') return command(this.editor) !== false;
         if (!this.editor.commandRegistry.has(command)) return false;
-        return this.editor.executeCommand(command, null, { focus: false }) !== false;
+        const handled = this.editor.executeCommand(command, null, { focus: false }) !== false;
+        if (handled) this._announce(command);
+        return handled;
       };
     });
     return keydownHandler(bindings);
+  }
+
+  /** Tells screen-reader users what a toggle shortcut did ("Bold on") */
+  _announce(command) {
+    const item = this.editor.toolbarItems.get(command);
+    if (!item || typeof item.isActive !== 'function' || typeof this.editor.announce !== 'function') return;
+    let active;
+    try { active = item.isActive(this.editor); } catch (e) { return; }
+    this.editor.announce(`${item.label} ${active ? 'on' : 'off'}`);
   }
 
   /** ProseMirror plugin that runs the shortcuts */

@@ -60,6 +60,16 @@ export class SlashMenu {
   constructor(editor) {
     this.editor = editor;
     this.menu = new Menu(editor, { label: 'Insert block', className: 'maxi-slash' });
+    // Focus stays in the editor while choosing, so point assistive tech at the highlighted entry
+    this.menu.onHighlight = (item, index, element) => {
+      const dom = this.editor.view && this.editor.view.dom;
+      if (!dom || !this.isOpen) return;
+      dom.setAttribute('aria-activedescendant', element.id);
+      if (item && item.label !== this._announced) {
+        this._announced = item.label;
+        this.editor.announce(`${item.label}, ${index + 1} of ${this.menu.items.length}`);
+      }
+    };
     this.range = null;    // { from, to } of "/query"
     this.armed = false;   // a "/" was just typed
     this.active = false;
@@ -157,13 +167,28 @@ export class SlashMenu {
     const rect = { left: coords.left, right: coords.right, top: coords.top, bottom: coords.bottom, width: 1, height: coords.bottom - coords.top };
     if (!this.active || !this.isOpen) {
       this.active = true;
+      const dom = this.editor.view.dom;
+      dom.setAttribute('aria-controls', this.menu.id);
+      this.menu.popover.onHide = () => { this.active = false; this._clearAria(); };
       this.menu.open(rect, items, { focus: false, gap: 6 });
-      this.menu.popover.onHide = () => { this.active = false; };
     } else {
       this.menu.setItems(items);
       this.menu._highlight(0, false);
       this.menu.popover.reposition(rect, { gap: 6 });
     }
+    if (!results.length) {
+      this.editor.view.dom.removeAttribute('aria-activedescendant');
+      this._announced = null;
+      this.editor.announce('No results');
+    }
+  }
+
+  _clearAria() {
+    this._announced = null;
+    const dom = this.editor.view && this.editor.view.dom;
+    if (!dom) return;
+    dom.removeAttribute('aria-controls');
+    dom.removeAttribute('aria-activedescendant');
   }
 
   choose(index) {
@@ -186,6 +211,7 @@ export class SlashMenu {
     this.active = false;
     this.range = null;
     if (this.isOpen) this.menu.close();
+    this._clearAria();
   }
 
   destroy() {

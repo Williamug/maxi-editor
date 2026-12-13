@@ -181,8 +181,21 @@ export class Toolbar {
     this.menu.open(this.moreButton, items);
   }
 
+  /** Buttons that can take focus: shown and enabled */
   _visibleButtons() {
-    return [...this.element.querySelectorAll('.maxi-btn')].filter(b => !b.hidden);
+    return [...this.element.querySelectorAll('.maxi-btn')].filter(b => !b.hidden && !b.disabled);
+  }
+
+  /**
+   * Keeps exactly one tab stop, on a focusable button. A disabled button
+   * cannot take focus, so leaving the tab stop on one (e.g. Undo in a new
+   * document) would make the whole toolbar unreachable with Tab.
+   */
+  _ensureTabStop() {
+    const focusable = this._visibleButtons();
+    if (!focusable.length || focusable.some(b => b.tabIndex === 0)) return;
+    this.element.querySelectorAll('.maxi-btn').forEach(b => { b.tabIndex = -1; });
+    focusable[0].tabIndex = 0;
   }
 
   _onKeyDown(e) {
@@ -218,6 +231,7 @@ export class Toolbar {
       if (def.render) safe(() => def.render(button, this.editor));
     });
     if (this.moreButton) this.moreButton.disabled = readOnly;
+    this._ensureTabStop();
   }
 
   scheduleOverflowCheck() {
@@ -250,12 +264,7 @@ export class Toolbar {
       if (prev && prev.classList.contains('maxi-sep')) prev.hidden = true;
     }
 
-    // Keep exactly one tab stop on a visible button
-    const visible = this._visibleButtons();
-    if (visible.length && !visible.some(b => b.tabIndex === 0)) {
-      this.element.querySelectorAll('.maxi-btn').forEach(b => { b.tabIndex = -1; });
-      visible[0].tabIndex = 0;
-    }
+    this._ensureTabStop();
   }
 
   getButton(command) {

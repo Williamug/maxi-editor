@@ -13,6 +13,8 @@
   --maxi-accent: #4f46e5;
   --maxi-accent-soft: color-mix(in srgb, var(--maxi-accent) 12%, transparent);
   --maxi-accent-text: #ffffff;
+  /* Accent used as text colour (pressed buttons, checked menu items); lightened in dark mode */
+  --maxi-accent-fg: var(--maxi-accent);
   --maxi-radius: 8px;
   --maxi-radius-lg: 12px;
   --maxi-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -26,7 +28,7 @@
   --maxi-border: #e4e4e8;
   --maxi-border-strong: #d1d1d8;
   --maxi-text: #18181b;
-  --maxi-text-muted: #6b6b76;
+  --maxi-text-muted: #5f5f6a;
   --maxi-hover: rgba(24, 24, 27, .06);
   --maxi-active: rgba(24, 24, 27, .1);
   --maxi-code-bg: #f4f4f6;
@@ -61,6 +63,9 @@
   --maxi-tip-bg: #f4f4f5;
   --maxi-tip-text: #18181b;
   --maxi-link: color-mix(in srgb, var(--maxi-accent) 55%, white);
+  --maxi-accent-fg: color-mix(in srgb, var(--maxi-accent) 55%, white);
+  --maxi-danger: #f87171;
+  --maxi-success: #4ade80;
   color-scheme: dark;
 }
 
@@ -73,6 +78,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .maxi-root, .maxi-root *, .maxi-root *::before, .maxi-root *::after { transition: none !important; animation: none !important; }
+}
+
+/* Windows High Contrast / forced colours: states shown only by background need an outline */
+@media (forced-colors: active) {
+  .maxi-root .maxi-btn[aria-pressed="true"],
+  .maxi-root .maxi-btn[aria-expanded="true"],
+  .maxi-root .maxi-menu-item.is-active,
+  .maxi-root .maxi-grid-cell.is-on { outline: 2px solid Highlight; outline-offset: -2px; }
+  .maxi-root .maxi-btn:disabled { color: GrayText; }
+  .maxi-root .maxi-swatch, .maxi-task-check input { forced-color-adjust: none; }
+  .maxi-float, .maxi-modal [role="dialog"] { border: 1px solid CanvasText; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -129,8 +145,8 @@ html.maxi-has-fullscreen { overflow: hidden; }
 .maxi-root .maxi-btn:hover { background: var(--maxi-hover); }
 .maxi-root .maxi-btn:active { background: var(--maxi-active); }
 .maxi-root .maxi-btn[aria-pressed="true"],
-.maxi-root .maxi-btn[aria-expanded="true"] { background: var(--maxi-accent-soft); color: var(--maxi-accent); }
-.maxi-root .maxi-btn:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 1px; }
+.maxi-root .maxi-btn[aria-expanded="true"] { background: var(--maxi-accent-soft); color: var(--maxi-accent-fg); }
+.maxi-root .maxi-btn:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 1px; }
 .maxi-root .maxi-btn:disabled { opacity: .35; cursor: default; background: none; }
 .maxi-btn-lead { display: inline-flex; }
 .maxi-btn-lead:empty { display: none; }
@@ -212,8 +228,11 @@ html.maxi-has-fullscreen { overflow: hidden; }
   font-family: var(--maxi-font-mono); font-size: 14px; line-height: 1.6;
   background: var(--maxi-code-bg); border: 1px solid var(--maxi-border); border-radius: var(--maxi-radius);
   padding: 14px 16px; margin: 1.2em 0; overflow-x: auto; white-space: pre-wrap;
+  color: var(--maxi-text);
 }
-.maxi-content pre code { padding: 0; border: 0; background: none; font-size: inherit; }
+/* Explicit colours so host-page styles for pre/code (often dark themes) can't make code unreadable */
+.maxi-content code { color: var(--maxi-text); }
+.maxi-content pre code { padding: 0; border: 0; background: none; font-size: inherit; color: inherit; }
 .maxi-content hr { border: 0; border-top: 1px solid var(--maxi-border-strong); margin: 2em 0; }
 .maxi-content hr.ProseMirror-selectednode { border-top-color: var(--maxi-accent); }
 .maxi-content mark { color: #18181b; border-radius: 2px; padding: 0 1px; } /* highlights are light, so text stays dark */
@@ -249,7 +268,7 @@ html.maxi-has-fullscreen { overflow: hidden; }
   border-color: var(--maxi-accent);
   background: var(--maxi-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/75% no-repeat;
 }
-.maxi-task-check input:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 2px; }
+.maxi-task-check input:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 2px; }
 .maxi-task-content { flex: 1; min-width: 0; }
 .maxi-content li.maxi-task[data-checked="true"] > .maxi-task-content { color: var(--maxi-text-muted); text-decoration: line-through; }
 
@@ -297,6 +316,12 @@ html.maxi-has-fullscreen { overflow: hidden; }
 .maxi-content.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
 @keyframes maxi-cursor-blink { to { visibility: hidden; } }
 
+/* Visually hidden, still read by screen readers */
+.maxi-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
 /* Status bar */
 .maxi-status {
   display: flex; align-items: center; gap: 16px;
@@ -330,9 +355,9 @@ html.maxi-has-fullscreen { overflow: hidden; }
 }
 .maxi-root .maxi-menu-item:hover:not(:disabled),
 .maxi-root .maxi-menu-item.is-active { background: var(--maxi-hover); }
-.maxi-root .maxi-menu-item:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: -2px; }
+.maxi-root .maxi-menu-item:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: -2px; }
 .maxi-root .maxi-menu-item:disabled { opacity: .4; cursor: default; }
-.maxi-root .maxi-menu-item[aria-checked="true"] { color: var(--maxi-accent); }
+.maxi-root .maxi-menu-item[aria-checked="true"] { color: var(--maxi-accent-fg); }
 .maxi-root .maxi-menu-item.is-danger { color: var(--maxi-danger); }
 .maxi-menu-icon-box {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -374,7 +399,7 @@ html.maxi-has-fullscreen { overflow: hidden; }
 .maxi-root .maxi-btn-secondary:hover { background: var(--maxi-hover); }
 .maxi-root .maxi-btn-small { height: 28px; padding: 0 10px; font-size: 12px; }
 .maxi-root .maxi-btn-primary:focus-visible,
-.maxi-root .maxi-btn-secondary:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 2px; }
+.maxi-root .maxi-btn-secondary:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 2px; }
 .maxi-root .maxi-btn-text {
   display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 4px 6px;
   border: 0; border-radius: 6px; background: none; color: var(--maxi-text-muted);
@@ -417,7 +442,7 @@ html.maxi-has-fullscreen { overflow: hidden; }
 .maxi-link-preview { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 10px; max-width: min(420px, 94vw); }
 .maxi-link-preview > .maxi-icon { width: 15px; height: 15px; color: var(--maxi-text-muted); }
 .maxi-link-url {
-  flex: 1; min-width: 0; padding: 0 8px 0 6px; font-size: 13px; color: var(--maxi-accent);
+  flex: 1; min-width: 0; padding: 0 8px 0 6px; font-size: 13px; color: var(--maxi-accent-fg);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none;
 }
 .maxi-link-url:hover { text-decoration: underline; }
@@ -440,7 +465,7 @@ html.maxi-has-fullscreen { overflow: hidden; }
   transition: transform .1s var(--maxi-ease);
 }
 .maxi-root .maxi-swatch:hover { transform: scale(1.12); }
-.maxi-root .maxi-swatch:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 2px; }
+.maxi-root .maxi-swatch:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 2px; }
 .maxi-root .maxi-swatch.is-none {
   background: linear-gradient(to top right, transparent 45%, var(--maxi-danger) 46%, var(--maxi-danger) 54%, transparent 55%), var(--maxi-surface);
 }
@@ -456,7 +481,7 @@ html.maxi-has-fullscreen { overflow: hidden; }
   border: 1px solid var(--maxi-border-strong); background: var(--maxi-surface);
 }
 .maxi-root .maxi-grid-cell.is-on { background: var(--maxi-accent-soft); border-color: var(--maxi-accent); }
-.maxi-root .maxi-grid-cell:focus-visible { outline: 2px solid var(--maxi-accent); outline-offset: 1px; }
+.maxi-root .maxi-grid-cell:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 1px; }
 .maxi-grid-label { margin-top: 8px; text-align: center; font-size: 12px; color: var(--maxi-text-muted); font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ */

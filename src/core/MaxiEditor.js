@@ -163,6 +163,13 @@ export class MaxiEditor {
     this.contentWrap.className = 'maxi-scroll';
     this.container.appendChild(this.contentWrap);
 
+    // Screen-reader announcements (e.g. "Bold on" after Mod-B)
+    this.liveRegion = document.createElement('div');
+    this.liveRegion.className = 'maxi-sr-only';
+    this.liveRegion.setAttribute('role', 'status');
+    this.liveRegion.setAttribute('aria-live', 'polite');
+    this.container.appendChild(this.liveRegion);
+
     this.statusElement = document.createElement('div');
     this.statusElement.className = 'maxi-status';
     this.statusElement.hidden = !this.config.statusBar;
@@ -706,6 +713,17 @@ export class MaxiEditor {
     this._emit('notify', { message, type });
   }
 
+  /**
+   * Reads a short message to screen-reader users without showing anything
+   * @param {string} message
+   */
+  announce(message) {
+    if (!this.liveRegion) return;
+    // Clear first so repeating the same message is announced again
+    this.liveRegion.textContent = '';
+    setTimeout(() => { if (this.liveRegion) this.liveRegion.textContent = message; }, 30);
+  }
+
   // ------------------------------------------------------------------------
   // Events
   // ------------------------------------------------------------------------
@@ -801,6 +819,7 @@ export class MaxiEditor {
 
     this.element = null;
     this.toolbar = null;
+    this.liveRegion = null;
   }
 
   /**

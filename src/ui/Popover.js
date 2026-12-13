@@ -159,14 +159,20 @@ export class Popover {
  * Items: { label, icon?, hint?, kbd?, checked?, disabled?, run, className?, preview? }
  * plus { type: 'label', label } and { type: 'separator' }.
  */
+let menuCount = 0;
+
 export class Menu {
   constructor(editor, { label = 'Menu', className = '' } = {}) {
     this.editor = editor;
     this.popover = new Popover(editor, { className: `maxi-menu ${className}`, role: 'menu', label });
     this.items = [];
     this.index = 0;
+    this.id = `maxi-menu-${++menuCount}`;
+    /** @type {((item: object, index: number, element: HTMLElement) => void)|null} */
+    this.onHighlight = null;
 
     const el = this.popover.element;
+    el.id = this.id;
     el.addEventListener('click', (e) => {
       const button = e.target.closest('.maxi-menu-item');
       if (button && !button.disabled) this._run(Number(button.dataset.index));
@@ -203,7 +209,7 @@ export class Menu {
       const leading = item.rich
         ? `<span class="maxi-menu-icon-box">${icon(item.icon)}</span><span class="maxi-menu-meta"><span class="maxi-menu-text">${escapeHTML(item.label)}</span><small>${escapeHTML(item.hint || '')}</small></span>`
         : `${item.icon ? icon(item.icon) : ''}<span class="maxi-menu-text"${item.preview ? ` style="${escapeHTML(item.preview)}"` : ''}>${escapeHTML(item.label)}</span>`;
-      return `<button type="button" class="maxi-menu-item ${escapeHTML(item.className || '')}" role="${role}" data-index="${index}" tabindex="-1"${item.disabled ? ' disabled' : ''}>
+      return `<button type="button" id="${this.id}-${index}" class="maxi-menu-item ${escapeHTML(item.className || '')}" role="${role}" data-index="${index}" tabindex="-1"${item.disabled ? ' disabled' : ''}>
         ${leading}
         ${item.kbd ? `<span class="maxi-menu-kbd">${escapeHTML(item.kbd)}</span>` : ''}
         ${item.checked !== undefined ? icon('check', 'maxi-menu-check') : ''}
@@ -243,6 +249,7 @@ export class Menu {
     if (!active) return;
     if (focus) active.focus({ preventScroll: true });
     if (active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+    if (this.onHighlight) this.onHighlight(this.items[this.index], this.index, active);
   }
 
   _run(i) {
