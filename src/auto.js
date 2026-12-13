@@ -26,6 +26,7 @@ import {
   TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin
 } from './plugins/index.js';
 import { livewireImageUploader } from './integrations/livewire.js';
+import { ITEM_ALIASES } from './ui/toolbarItems.js';
 
 export const SELECTOR = '[data-maxi-editor]';
 
@@ -61,7 +62,7 @@ export const presets = {
 export function withToolbarPlugins(config) {
   const plugins = [...(config.plugins || [])];
   (config.toolbar || []).forEach(item => {
-    const plugin = ITEM_PLUGINS[item];
+    const plugin = ITEM_PLUGINS[item] || ITEM_PLUGINS[ITEM_ALIASES[item]];
     if (plugin && !plugins.includes(plugin)) plugins.push(plugin);
   });
   return { ...config, plugins };

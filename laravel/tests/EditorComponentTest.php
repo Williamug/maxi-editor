@@ -17,6 +17,14 @@ class EditorComponentTest extends TestCase
         $this->assertSame(['preset' => 'full'], $this->editorConfig($html));
     }
 
+    public function test_keys_and_visibility_go_on_the_wrapper(): void
+    {
+        $html = Blade::render('<x-maxi-editor name="b" wire:key="item-7" x-show="open" x-cloak />');
+
+        $this->assertMatchesRegularExpression('/<div wire:ignore class="maxi-editor-field" wire:key="item-7" x-show="open" x-cloak="x-cloak">/', $html);
+        $this->assertMatchesRegularExpression('/<textarea name="b" data-maxi-editor=/', $html);
+    }
+
     public function test_the_value_is_escaped_inside_the_textarea(): void
     {
         $html = Blade::render('<x-maxi-editor name="body" :value="$value" />', ['value' => '<p>Hi</p></textarea><script>alert(1)</script>']);

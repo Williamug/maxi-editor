@@ -191,6 +191,11 @@ describe('configFromElement', () => {
     expect(config.preset).toBeUndefined();
   });
 
+  test('toolbar aliases bring their plugins too', () => {
+    const config = configFromElement(element(`<textarea data-maxi-editor='{"toolbar":["link","table","image"]}'></textarea>`));
+    expect(config.plugins).toEqual([InsertLinkPlugin, TablePlugin, ImageUploadPlugin]);
+  });
+
   test('bad JSON and unknown presets fall back with a message', () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});

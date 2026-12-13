@@ -17,6 +17,9 @@ export type BuiltInToolbarItem =
   | 'blockquote' | 'codeBlock' | 'horizontalRule' | 'fullscreen'
   // Added by the built-in plugins
   | 'textColor' | 'backgroundColor' | 'highlight' | 'insertLink' | 'removeLink' | 'insertImage' | 'insertTable'
+  // Aliases
+  | 'heading' | 'blockType' | 'font' | 'strike' | 'bulletList' | 'checklist' | 'todo' | 'orderedList'
+  | 'quote' | 'divider' | 'hr' | 'link' | 'unlink' | 'table' | 'image' | 'color'
   | '|';
 
 /** A toolbar item name: a built-in one or one registered by a plugin */

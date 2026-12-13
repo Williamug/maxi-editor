@@ -277,6 +277,21 @@ html.maxi-has-fullscreen { overflow: hidden; }
 .maxi-content .maxi-task-content > p { margin: 0; }
 .maxi-content li.maxi-task[data-checked="true"] > .maxi-task-content { color: var(--maxi-text-muted); text-decoration: line-through; }
 
+/* Saved task lists shown outside the editor (<div class="maxi-root maxi-content">):
+   the HTML has no checkbox, so draw a read-only one */
+.maxi-content ul[data-type="taskList"] > li:not(.maxi-task) { position: relative; padding-left: 1.6em; }
+.maxi-content ul[data-type="taskList"] > li:not(.maxi-task) > p { margin: 0; }
+.maxi-content ul[data-type="taskList"] > li:not(.maxi-task)::before {
+  content: ""; position: absolute; left: 0; top: .33em;
+  width: 1.05em; height: 1.05em; box-sizing: border-box; border-radius: 4px;
+  border: 1.5px solid var(--maxi-border-strong); background: var(--maxi-surface);
+}
+.maxi-content ul[data-type="taskList"] > li[data-checked="true"]:not(.maxi-task)::before {
+  border-color: var(--maxi-accent);
+  background: var(--maxi-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/75% no-repeat;
+}
+.maxi-content ul[data-type="taskList"] > li[data-checked="true"]:not(.maxi-task) { color: var(--maxi-text-muted); text-decoration: line-through; }
+
 /* Images: selection outline and resize handle */
 .maxi-content .maxi-image { position: relative; display: inline-block; max-width: 100%; line-height: 0; vertical-align: bottom; }
 .maxi-content .maxi-image img { display: block; }

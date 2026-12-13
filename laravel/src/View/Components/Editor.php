@@ -13,7 +13,8 @@ use Williamug\MaxiEditor\WithMaxiEditorUploads;
  * Renders a textarea that the editor's script turns into an editor, inside a
  * wire:ignore wrapper so Livewire's re-renders leave the editor alone.
  * Every attribute you pass (wire:model, name, id, placeholder, required...)
- * goes on the textarea, except class and style, which go on the wrapper.
+ * goes on the textarea, except class, style, wire:key, x-show and x-cloak,
+ * which go on the wrapper.
  */
 class Editor extends Component
 {
