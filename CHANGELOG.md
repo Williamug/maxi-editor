@@ -5,6 +5,31 @@ All notable changes to MaxiEditor will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- DOMPurify is now actually bundled. The browser build previously left `require('dompurify')` unresolved and silently fell back to the built-in sanitizer
+- Upgraded DOMPurify to 3.5.1 (fixes several published advisories)
+- Fixed a sanitizer bypass where `java&#x09;script:` URLs were kept by the fallback sanitizer
+- Escaped user-controlled values inserted into HTML by `Modal`, `InsertLinkPlugin` and `ImageUploadPlugin`
+- `sanitize: undefined` no longer disables sanitization
+
+### Added
+- The CDN/UMD build now includes every plugin, available as `MaxiEditor.HighlightPlugin` and so on
+- `escapeHTML` and `isSafeURL` utilities are exported
+- `sanitizerOptions` config is now applied (it was documented but ignored)
+- `examples/` playground and `npm run dev` server with live reload
+- Package `exports` map: `@williamug/maxi-editor`, `@williamug/maxi-editor/plugins`, `@williamug/maxi-editor/style.css`
+
+### Fixed
+- `package.json` `main` pointed to a file that did not exist
+- `npm run dev` crashed on startup
+- CI now runs on `v2.x-2` and phase branches, builds the bundle and checks `dist/` is up to date
+
+### Removed
+- The v1 single-file editor (`src/maxi-editor.js`) and old demo pages, replaced by `examples/`
+- The stray `dist/maxi-editor-styles.js` build artifact
+
 ## [2.0.0] - 2025-12-22
 
 ### Added
