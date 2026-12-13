@@ -1,48 +1,31 @@
 /**
  * Background Color Plugin
- * Allows users to change text background color using a color picker
+ * Kept for v2 compatibility: applies a background colour to text, which is
+ * the same as a highlight. Toolbar item and command: 'backgroundColor'.
  */
 
-import { ColorPicker } from '../ui/ColorPicker.js';
+import { isMarkActive } from '../core/commands.js';
+import { getColorPicker, anchorFor } from './shared.js';
 
 export class BackgroundColorPlugin {
-  /**
-   * Initializes the plugin
-   * @param {MaxiEditor} editor - Editor instance
-   */
   static init(editor) {
-    let colorPicker = null;
+    const picker = getColorPicker(editor);
+    picker.addMode('highlight');
 
-    // Register the backgroundColor command
-    editor.registerCommand('backgroundColor', () => {
-      // Create color picker if it doesn't exist
-      if (!colorPicker) {
-        colorPicker = new ColorPicker((color) => {
-          // Apply background color
-          try {
-            document.execCommand('backColor', false, color);
-            editor.element.focus();
-          } catch (error) {
-            console.error('Failed to apply background color:', error);
-          }
-        }, editor.config.colorPalette);
-      }
-
-      // Get the button element
-      const button = editor.toolbar.element.querySelector('[data-command="backgroundColor"]');
-      if (button) {
-        colorPicker.show(button);
-      }
+    editor.registerCommand('backgroundColor', (value) => {
+      if (value !== null && value !== undefined) return editor.executeCommand('setHighlight', value);
+      picker.toggle(anchorFor(editor, 'backgroundColor'), 'highlight');
+      return true;
     });
 
-    // Cleanup when editor is destroyed
-    const originalDestroy = editor.destroy.bind(editor);
-    editor.destroy = () => {
-      if (colorPicker) {
-        colorPicker.destroy();
-      }
-      originalDestroy();
-    };
+    editor.registerToolbarItem('backgroundColor', {
+      label: 'Background colour',
+      icon: 'paintBucket',
+      group: 'color',
+      opensPopover: true,
+      run: (ed, button) => picker.toggle(button, 'highlight'),
+      isActive: (ed) => isMarkActive(ed.state, ed.schema.marks.highlight)
+    });
   }
 }
 

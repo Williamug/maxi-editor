@@ -55,30 +55,34 @@ export class Sanitizer {
 
     this.allowedTags = options.allowedTags || [
       'p', 'div', 'span', 'br',
-      'b', 'strong', 'i', 'em', 'u', 's', 'mark',
+      'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'mark', 'font',
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
       'ul', 'ol', 'li',
       'a', 'img',
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
-      'blockquote', 'pre', 'code'
+      'blockquote', 'pre', 'code', 'hr'
     ];
 
     this.allowedAttributes = options.allowedAttributes || {
       'a': ['href', 'title', 'target', 'rel'],
       'img': ['src', 'alt', 'title', 'width', 'height', 'style'],
       'span': ['style'],
+      'mark': ['style'],
+      'font': ['color', 'face'],
       'div': ['style'],
-      'p': ['style'],
-      'h1': ['style'], 'h2': ['style'], 'h3': ['style'],
-      'h4': ['style'], 'h5': ['style'], 'h6': ['style'],
+      'p': ['style', 'data-indent'],
+      'h1': ['style', 'data-indent'], 'h2': ['style', 'data-indent'], 'h3': ['style', 'data-indent'],
+      'h4': ['style', 'data-indent'], 'h5': ['style', 'data-indent'], 'h6': ['style', 'data-indent'],
       'li': ['style'],
+      'ol': ['start'],
       'table': ['style', 'border'],
-      'td': ['colspan', 'rowspan', 'style'],
-      'th': ['colspan', 'rowspan', 'style']
+      'td': ['colspan', 'rowspan', 'style', 'data-colwidth'],
+      'th': ['colspan', 'rowspan', 'style', 'data-colwidth']
     };
 
     this.allowedStyles = options.allowedStyles || [
       'color', 'background-color', 'font-size', 'font-family',
+      'font-weight', 'font-style', 'text-decoration', 'text-decoration-line',
       'text-align', 'margin-left', 'padding', 'border', 'border-collapse',
       'width', 'max-width', 'height'
     ];

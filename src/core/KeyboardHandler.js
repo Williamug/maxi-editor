@@ -1,231 +1,151 @@
 /**
- * Keyboard Shortcut Handler
- * Manages keyboard shortcuts for the editor
+ * Keyboard shortcuts
+ *
+ * Maps key combinations to registered command names and exposes them as a
+ * ProseMirror plugin. Shortcuts for commands that are not registered (e.g.
+ * Mod-K without the link plugin) are ignored, so the key behaves normally.
+ *
+ * Key syntax follows ProseMirror: "Mod-b", "Mod-Shift-7", "Alt-ArrowUp".
+ * "Mod" is Cmd on macOS and Ctrl elsewhere. The v2 syntax ("Ctrl+B",
+ * "Cmd+Shift+Z") is accepted and converted.
  */
+
+import { Plugin, PluginKey } from 'prosemirror-state';
+import { keydownHandler } from 'prosemirror-keymap';
+
+export const keyboardPluginKey = new PluginKey('maxiShortcuts');
+
+const DEFAULT_SHORTCUTS = [
+  ['Mod-b', 'bold', 'Bold'],
+  ['Mod-i', 'italic', 'Italic'],
+  ['Mod-u', 'underline', 'Underline'],
+  ['Mod-Shift-x', 'strikethrough', 'Strikethrough'],
+  ['Mod-e', 'code', 'Inline code'],
+  ['Mod-z', 'undo', 'Undo'],
+  ['Mod-Shift-z', 'redo', 'Redo'],
+  ['Mod-y', 'redo', 'Redo'],
+  ['Mod-k', 'insertLink', 'Insert link'],
+  ['Mod-Shift-l', 'justifyLeft', 'Align left'],
+  ['Mod-Shift-e', 'justifyCenter', 'Align center'],
+  ['Mod-Shift-r', 'justifyRight', 'Align right'],
+  ['Mod-Shift-j', 'justifyFull', 'Justify'],
+  ['Mod-Shift-7', 'insertOrderedList', 'Numbered list'],
+  ['Mod-Shift-8', 'insertUnorderedList', 'Bulleted list'],
+  ['Mod-Shift-b', 'blockquote', 'Quote'],
+  ['Mod-Alt-0', 'paragraph', 'Normal text'],
+  ['Mod-Alt-1', 'heading1', 'Heading 1'],
+  ['Mod-Alt-2', 'heading2', 'Heading 2'],
+  ['Mod-Alt-3', 'heading3', 'Heading 3'],
+  ['Mod-Alt-c', 'codeBlock', 'Code block'],
+  ['Mod-]', 'indent', 'Increase indent'],
+  ['Mod-[', 'outdent', 'Decrease indent'],
+  // Tab only indents inside lists; elsewhere it moves focus as usual,
+  // so keyboard users are never trapped in the editor.
+  ['Tab', 'listIndent', 'Nest list item'],
+  ['Shift-Tab', 'listOutdent', 'Un-nest list item']
+];
+
+/**
+ * Converts "Ctrl+Shift+B" / "cmd+k" style keys to ProseMirror syntax.
+ * @param {string} key
+ * @returns {string}
+ */
+export function normalizeShortcut(key) {
+  const parts = String(key).split(/[+-](?=.)/).map(p => p.trim()).filter(Boolean);
+  const keyName = parts.pop() || '';
+  const mods = parts.map(p => {
+    const m = p.toLowerCase();
+    if (['ctrl', 'control', 'cmd', 'command', 'meta', 'mod'].includes(m)) return 'Mod';
+    if (['alt', 'option', 'opt'].includes(m)) return 'Alt';
+    if (m === 'shift') return 'Shift';
+    return p;
+  });
+  const name = keyName.length === 1 ? keyName.toLowerCase() : keyName;
+  const order = ['Mod', 'Alt', 'Shift'];
+  return [...order.filter(m => mods.includes(m)), name].join('-');
+}
 
 export class KeyboardHandler {
   /**
-   * Creates a new KeyboardHandler instance
-   * @param {MaxiEditor} editor - Editor instance
-   * @param {Object} shortcuts - Custom shortcuts configuration
+   * @param {MaxiEditor} editor
+   * @param {Object<string, string>} customShortcuts - { 'Mod-Shift-t': 'insertTable' }
+   * @param {boolean} enabled - Whether the default shortcuts are active
    */
-  constructor(editor, shortcuts = {}) {
+  constructor(editor, customShortcuts = {}, enabled = true) {
     this.editor = editor;
     this.shortcuts = new Map();
-    this._boundHandler = null;
+    this.enabled = true;
+    this._handler = null;
 
-    // Register default shortcuts
-    this._registerDefaultShortcuts();
-
-    // Register custom shortcuts
-    this._registerCustomShortcuts(shortcuts);
-
-    // Attach event listener
-    this._attachListener();
-  }
-
-  /**
-   * Registers default keyboard shortcuts
-   * @private
-   */
-  _registerDefaultShortcuts() {
-    // Formatting shortcuts
-    this.register('Ctrl+B', 'bold', 'Toggle bold');
-    this.register('Ctrl+I', 'italic', 'Toggle italic');
-    this.register('Ctrl+U', 'underline', 'Toggle underline');
-
-    // Undo/Redo
-    this.register('Ctrl+Z', 'undo', 'Undo');
-    this.register('Ctrl+Shift+Z', 'redo', 'Redo');
-    this.register('Ctrl+Y', 'redo', 'Redo (alternative)');
-
-    // Link
-    this.register('Ctrl+K', 'insertLink', 'Insert link');
-
-    // Alignment
-    this.register('Ctrl+Shift+L', 'justifyLeft', 'Align left');
-    this.register('Ctrl+Shift+E', 'justifyCenter', 'Align center');
-    this.register('Ctrl+Shift+R', 'justifyRight', 'Align right');
-
-    // Lists
-    this.register('Ctrl+Shift+7', 'insertOrderedList', 'Ordered list');
-    this.register('Ctrl+Shift+8', 'insertUnorderedList', 'Unordered list');
-
-    // Indent
-    this.register('Tab', 'indent', 'Increase indent');
-    this.register('Shift+Tab', 'outdent', 'Decrease indent');
-  }
-
-  /**
-   * Registers custom shortcuts
-   * @param {Object} shortcuts - Custom shortcuts
-   * @private
-   */
-  _registerCustomShortcuts(shortcuts) {
-    for (const [key, command] of Object.entries(shortcuts)) {
-      this.register(key, command);
+    if (enabled) {
+      DEFAULT_SHORTCUTS.forEach(([key, command, description]) => this.register(key, command, description));
     }
+    Object.entries(customShortcuts || {}).forEach(([key, command]) => this.register(key, command));
   }
 
   /**
-   * Registers a keyboard shortcut
-   * @param {string} key - Key combination (e.g., 'Ctrl+B')
-   * @param {string} command - Command to execute
-   * @param {string} description - Description of the shortcut
+   * @param {string} key - Key combination
+   * @param {string|Function} command - Command name, or (editor) => boolean
+   * @param {string} [description]
    */
   register(key, command, description = '') {
-    const normalizedKey = this._normalizeKey(key);
-    this.shortcuts.set(normalizedKey, {
-      command,
-      description,
-      originalKey: key
+    const normalized = normalizeShortcut(key);
+    this.shortcuts.set(normalized, { command, description, key: normalized });
+    this._handler = null;
+  }
+
+  unregister(key) {
+    this.shortcuts.delete(normalizeShortcut(key));
+    this._handler = null;
+  }
+
+  hasShortcut(key) {
+    return this.shortcuts.has(normalizeShortcut(key));
+  }
+
+  /** @returns {{key: string, command: string, description: string}[]} */
+  getShortcuts() {
+    return [...this.shortcuts.values()]
+      .filter(s => typeof s.command !== 'string' || this.editor.commandRegistry.has(s.command))
+      .map(({ key, command, description }) => ({ key, command: typeof command === 'string' ? command : '(function)', description }));
+  }
+
+  getShortcutsForCommand(command) {
+    return [...this.shortcuts.values()].filter(s => s.command === command).map(s => s.key);
+  }
+
+  enable() { this.enabled = true; }
+  disable() { this.enabled = false; }
+
+  _buildHandler() {
+    const bindings = {};
+    this.shortcuts.forEach(({ command }, key) => {
+      bindings[key] = () => {
+        if (typeof command === 'function') return command(this.editor) !== false;
+        if (!this.editor.commandRegistry.has(command)) return false;
+        return this.editor.executeCommand(command, null, { focus: false }) !== false;
+      };
+    });
+    return keydownHandler(bindings);
+  }
+
+  /** ProseMirror plugin that runs the shortcuts */
+  plugin() {
+    return new Plugin({
+      key: keyboardPluginKey,
+      props: {
+        handleKeyDown: (view, event) => {
+          if (!this.enabled) return false;
+          if (!this._handler) this._handler = this._buildHandler();
+          return this._handler(view, event);
+        }
+      }
     });
   }
 
-  /**
-   * Unregisters a keyboard shortcut
-   * @param {string} key - Key combination
-   */
-  unregister(key) {
-    const normalizedKey = this._normalizeKey(key);
-    this.shortcuts.delete(normalizedKey);
-  }
-
-  /**
-   * Normalizes a key combination for consistent matching
-   * @param {string} key - Key combination
-   * @returns {string} - Normalized key
-   * @private
-   */
-  _normalizeKey(key) {
-    return key
-      .toLowerCase()
-      .replace(/\s+/g, '')
-      .replace(/command/g, 'ctrl') // Mac compatibility
-      .replace(/cmd/g, 'ctrl');
-  }
-
-  /**
-   * Converts a keyboard event to a key string
-   * @param {KeyboardEvent} event - Keyboard event
-   * @returns {string} - Key string
-   * @private
-   */
-  _eventToKeyString(event) {
-    const parts = [];
-
-    if (event.ctrlKey || event.metaKey) parts.push('ctrl');
-    if (event.altKey) parts.push('alt');
-    if (event.shiftKey) parts.push('shift');
-
-    // Get the key
-    let key = event.key.toLowerCase();
-
-    // Special handling for some keys
-    if (key === ' ') key = 'space';
-    if (key === 'escape') key = 'esc';
-
-    // Don't add modifier keys as the main key
-    if (!['control', 'alt', 'shift', 'meta'].includes(key)) {
-      parts.push(key);
-    }
-
-    return parts.join('+');
-  }
-
-  /**
-   * Attaches the keyboard event listener
-   * @private
-   */
-  _attachListener() {
-    this._boundHandler = (event) => this._handleKeydown(event);
-    this.editor.element.addEventListener('keydown', this._boundHandler);
-  }
-
-  /**
-   * Handles keydown events
-   * @param {KeyboardEvent} event - Keyboard event
-   * @private
-   */
-  _handleKeydown(event) {
-    const keyString = this._eventToKeyString(event);
-    const shortcut = this.shortcuts.get(keyString);
-
-    if (shortcut) {
-      // Check if command exists
-      if (this.editor.commandRegistry.has(shortcut.command)) {
-        event.preventDefault();
-        this.editor.executeCommand(shortcut.command);
-      }
-    }
-  }
-
-  /**
-   * Gets all registered shortcuts
-   * @returns {Array} - Array of shortcut objects
-   */
-  getShortcuts() {
-    const shortcuts = [];
-    for (const [key, value] of this.shortcuts.entries()) {
-      shortcuts.push({
-        key: value.originalKey,
-        command: value.command,
-        description: value.description
-      });
-    }
-    return shortcuts;
-  }
-
-  /**
-   * Gets shortcuts for a specific command
-   * @param {string} command - Command name
-   * @returns {Array} - Array of key combinations
-   */
-  getShortcutsForCommand(command) {
-    const keys = [];
-    for (const [key, value] of this.shortcuts.entries()) {
-      if (value.command === command) {
-        keys.push(value.originalKey);
-      }
-    }
-    return keys;
-  }
-
-  /**
-   * Checks if a key combination is registered
-   * @param {string} key - Key combination
-   * @returns {boolean}
-   */
-  hasShortcut(key) {
-    const normalizedKey = this._normalizeKey(key);
-    return this.shortcuts.has(normalizedKey);
-  }
-
-  /**
-   * Enables keyboard shortcuts
-   */
-  enable() {
-    if (!this._boundHandler) {
-      this._attachListener();
-    }
-  }
-
-  /**
-   * Disables keyboard shortcuts
-   */
-  disable() {
-    if (this._boundHandler) {
-      this.editor.element.removeEventListener('keydown', this._boundHandler);
-      this._boundHandler = null;
-    }
-  }
-
-  /**
-   * Cleanup - removes event listener
-   */
   destroy() {
-    this.disable();
     this.shortcuts.clear();
+    this._handler = null;
   }
 }
 

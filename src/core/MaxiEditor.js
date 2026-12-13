@@ -1,415 +1,765 @@
 /**
  * MaxiEditor
- * A lightweight, customizable rich text editor
+ * A lightweight, customizable rich text editor built on ProseMirror.
  * Copyright © 2024 William Asaba
  */
 
-import { History } from './History.js';
+import { EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import { EditorView, Decoration, DecorationSet } from 'prosemirror-view';
+import { DOMParser as PMDOMParser, DOMSerializer } from 'prosemirror-model';
+import { baseKeymap, toggleMark } from 'prosemirror-commands';
+import { keymap } from 'prosemirror-keymap';
+import { history, undo, redo, undoDepth, redoDepth, closeHistory } from 'prosemirror-history';
+import { splitListItem, sinkListItem, liftListItem } from 'prosemirror-schema-list';
+import { dropCursor } from 'prosemirror-dropcursor';
+import { gapCursor } from 'prosemirror-gapcursor';
+
+import { schema } from './schema.js';
 import { Sanitizer } from './Sanitizer.js';
 import { CommandRegistry } from './CommandRegistry.js';
-import { Toolbar } from '../ui/Toolbar.js';
 import { KeyboardHandler } from './KeyboardHandler.js';
-import { registerFormattingCommands, registerAlignmentCommands, registerListCommands } from '../commands/index.js';
+import {
+  setBlock, setAlign, indent, outdent, toggleList, insertHorizontalRule,
+  setTextColor, setHighlight, setFontFamily, clearFormatting, setLink, removeLink,
+  insertImage
+} from './commands.js';
+import { Toolbar } from '../ui/Toolbar.js';
+import { PopoverManager } from '../ui/Popover.js';
+import { createBuiltInItems } from '../ui/toolbarItems.js';
+import { icon } from '../ui/icons.js';
+import { escapeHTML } from './Sanitizer.js';
+
+const DEFAULT_FONTS = [
+  { label: 'Sans serif', value: 'ui-sans-serif, system-ui, sans-serif' },
+  { label: 'Serif', value: 'Georgia, \'Times New Roman\', serif' },
+  { label: 'Monospace', value: 'ui-monospace, Menlo, Consolas, monospace' },
+  { label: 'Arial', value: 'Arial, sans-serif' },
+  { label: 'Times New Roman', value: '\'Times New Roman\', serif' },
+  { label: 'Courier New', value: '\'Courier New\', monospace' },
+  { label: 'Verdana', value: 'Verdana, sans-serif' }
+];
+
+const placeholderKey = new PluginKey('maxiPlaceholder');
+const eventsKey = new PluginKey('maxiEvents');
 
 export class MaxiEditor {
   /**
-   * Creates a new MaxiEditor instance
-   * @param {HTMLElement} element - Editor element
-   * @param {Object} config - Configuration options
+   * @param {HTMLElement} element - Element to turn into an editor (a <div> or a <textarea>)
+   * @param {Object} config - Configuration options (see README)
    */
   constructor(element, config = {}) {
-    this.element = element;
+    if (!element || element.nodeType !== 1) {
+      throw new Error('MaxiEditor: a DOM element is required');
+    }
+
     const defaults = {
       toolbar: ['bold', 'italic', 'underline'],
       height: '200px',
-      width: 'auto',
+      minHeight: null,
+      maxHeight: null,
+      width: null,
       placeholder: 'Start typing...',
       plugins: [],
       maxHistorySize: 100,
       sanitize: true,
-      colorPalette: [
-        '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff',
-        '#ffeb3b', '#ff9800', '#f44336', '#e91e63', '#9c27b0',
-        '#673ab7', '#3f51b5', '#2196f3', '#00bcd4', '#009688',
-        '#4caf50', '#8bc34a', '#cddc39', '#ffc107', '#ff5722'
-      ]
+      sanitizerOptions: {},
+      theme: 'light',
+      accentColor: null,
+      statusBar: false,
+      readOnly: false,
+      autofocus: false,
+      spellcheck: true,
+      fonts: DEFAULT_FONTS,
+      headingLevels: [1, 2, 3, 4, 5, 6],
+      keyboardShortcuts: true,
+      customShortcuts: {},
+      pasteAsPlainText: false,
+      colorPalette: null,
+      ariaLabel: 'Rich text editor'
     };
     // Explicit `undefined` values fall back to defaults instead of erasing them.
-    const provided = Object.fromEntries(
-      Object.entries(config).filter(([, value]) => value !== undefined)
-    );
+    const provided = Object.fromEntries(Object.entries(config).filter(([, v]) => v !== undefined));
     this.config = { ...defaults, ...provided };
     // Sanitization is opt-out only: nothing but an explicit `false` disables it.
     this.config.sanitize = config.sanitize !== false;
 
-    // Initialize core components
+    this.schema = schema;
     this.commandRegistry = new CommandRegistry();
     this.sanitizer = new Sanitizer(this.config.sanitizerOptions || {});
-    this.history = null;
-    this.toolbar = null;
-    this.keyboardHandler = null;
+    this.toolbarItems = new Map(Object.entries(createBuiltInItems()));
+    this.popovers = new PopoverManager(this);
+    this.isFullscreen = false;
+    this._listeners = new Map();
+    this._readOnly = !!this.config.readOnly;
+    this._destroyed = false;
+    this._mediaQuery = null;
 
-    // Event handlers (stored for cleanup)
-    this._boundCheckContent = null;
-    this._boundPasteHandler = null;
-
-    // Include Bootstrap Icons
-    this._includeBootstrapIcons();
-
-    // Initialize editor
-    this._init();
-  }
-
-  /**
-   * Initializes the editor
-   * @private
-   */
-  _init() {
-    // Set up contenteditable element
-    this.element.contentEditable = true;
-    this.element.classList.add('maxi-editor');
-    this.element.setAttribute('role', 'textbox');
-    this.element.setAttribute('aria-multiline', 'true');
-    this.element.setAttribute('aria-label', 'Rich text editor');
-    this.element.setAttribute('data-placeholder', this.config.placeholder);
-
-    // Set dimensions
-    if (this.config.height) {
-      this.element.style.height = this.config.height;
-    }
-    if (this.config.width) {
-      this.element.style.width = this.config.width;
-    }
-
-    // Check initial content
-    this._boundCheckContent = () => this._checkContent();
-    this._checkContent();
-    this.element.addEventListener('input', this._boundCheckContent);
-
-    // Initialize history
-    this.history = new History(this.element, this.config.maxHistorySize);
-
-    // Create toolbar
-    this.toolbar = new Toolbar(this, this.config);
-    this.toolbar.create();
-
-    // Register core commands
+    this._mount(element);
+    this._createView();
     this._registerCoreCommands();
+    this._applyPlugins(this.config.plugins || []);
 
-    // Apply plugins
-    if (this.config.plugins && this.config.plugins.length > 0) {
-      this._applyPlugins(this.config.plugins);
+    if (this.config.toolbar && this.config.toolbar.length) {
+      this.toolbar = new Toolbar(this, this.config.toolbar);
+      this.container.insertBefore(this.toolbar.create(), this.container.firstChild);
+      this.toolbar.update();
+      this.toolbar.scheduleOverflowCheck();
+    } else {
+      this.toolbar = null;
     }
 
-    // Add paste handler
-    this._boundPasteHandler = (e) => this._handlePaste(e);
-    this.element.addEventListener('paste', this._boundPasteHandler);
+    this._renderStatus();
+    if (this.config.autofocus) this.focus();
+  }
 
-    // Initialize keyboard shortcuts
-    if (this.config.keyboardShortcuts !== false) {
-      this.keyboardHandler = new KeyboardHandler(
-        this,
-        this.config.customShortcuts || {}
-      );
+  // ------------------------------------------------------------------------
+  // Setup
+  // ------------------------------------------------------------------------
+
+  _mount(element) {
+    let initial;
+    if (element.tagName === 'TEXTAREA') {
+      // Progressive enhancement: keep the textarea for form submission
+      this.textarea = element;
+      initial = element.value;
+      this.container = document.createElement('div');
+      element.insertAdjacentElement('afterend', this.container);
+      element.hidden = true;
+    } else {
+      this.textarea = null;
+      this.container = element;
+      initial = element.innerHTML.trim();
+      this._originalHTML = element.innerHTML;
+      element.innerHTML = '';
+    }
+    if (this.config.content !== undefined && this.config.content !== null) initial = this.config.content;
+
+    this.container.classList.add('maxi', 'maxi-root');
+    this._applyTheme();
+
+    this.contentWrap = document.createElement('div');
+    this.contentWrap.className = 'maxi-scroll';
+    this.container.appendChild(this.contentWrap);
+
+    this.statusElement = document.createElement('div');
+    this.statusElement.className = 'maxi-status';
+    this.statusElement.hidden = !this.config.statusBar;
+    this.container.appendChild(this.statusElement);
+
+    this.setHeight(this.config.height);
+    if (this.config.minHeight) this.contentWrap.style.minHeight = this.config.minHeight;
+    if (this.config.maxHeight) this.contentWrap.style.maxHeight = this.config.maxHeight;
+    if (this.config.width) this.setWidth(this.config.width);
+
+    this._initialContent = initial || '';
+  }
+
+  _createView() {
+    const editor = this;
+    const nodes = this.schema.nodes;
+
+    this.keyboardHandler = new KeyboardHandler(this, this.config.customShortcuts, this.config.keyboardShortcuts !== false);
+
+    const plugins = [
+      this.keyboardHandler.plugin(),
+      keymap({
+        Enter: splitListItem(nodes.list_item),
+        'Shift-Enter': (state, dispatch) => {
+          if (dispatch) dispatch(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
+          return true;
+        },
+        'Mod-Enter': (state, dispatch) => {
+          if (dispatch) dispatch(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
+          return true;
+        },
+        Backspace: (state, dispatch) => {
+          // Backspace at the start of an empty heading/code block turns it into text
+          const { $from, empty } = state.selection;
+          if (!empty || $from.parentOffset !== 0) return false;
+          const parent = $from.parent;
+          if (parent.type === nodes.heading || parent.type === nodes.code_block) {
+            return setBlock('p')(state, dispatch);
+          }
+          return false;
+        },
+        Escape: () => {
+          if (editor.isFullscreen) { editor.toggleFullscreen(false); return true; }
+          return false;
+        }
+      }),
+      keymap(baseKeymap),
+      history({ depth: this.config.maxHistorySize }),
+      dropCursor({ color: 'var(--maxi-accent)', width: 2 }),
+      gapCursor(),
+      this._placeholderPlugin(),
+      this._eventsPlugin()
+    ];
+
+    const state = EditorState.create({
+      doc: this._parse(this._initialContent),
+      plugins
+    });
+
+    this.view = new EditorView(this.contentWrap, {
+      state,
+      editable: () => !this._readOnly,
+      attributes: {
+        class: 'maxi-content',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': this.config.ariaLabel,
+        spellcheck: String(!!this.config.spellcheck)
+      },
+      dispatchTransaction: (tr) => this._dispatch(tr),
+      transformPastedHTML: (html) => (this.config.sanitize ? this.sanitizer.sanitize(html) : html),
+      handlePaste: (view, event) => {
+        if (!this.config.pasteAsPlainText || !event.clipboardData) return false;
+        const text = event.clipboardData.getData('text/plain');
+        if (!text) return false;
+        view.pasteText(text);
+        return true;
+      }
+    });
+
+    // v2 compatibility: `element` is the editable element
+    this.element = this.view.dom;
+  }
+
+  _placeholderPlugin() {
+    const editor = this;
+    return new Plugin({
+      key: placeholderKey,
+      props: {
+        decorations(state) {
+          const doc = state.doc;
+          const first = doc.firstChild;
+          if (doc.childCount !== 1 || !first.isTextblock || first.content.size !== 0) return null;
+          const text = editor.config.placeholder;
+          if (!text) return null;
+          return DecorationSet.create(doc, [
+            Decoration.node(0, first.nodeSize, { class: 'maxi-placeholder', 'data-placeholder': text })
+          ]);
+        }
+      }
+    });
+  }
+
+  _eventsPlugin() {
+    const editor = this;
+    return new Plugin({
+      key: eventsKey,
+      props: {
+        handleDOMEvents: {
+          focus() {
+            editor.container.classList.add('is-focused');
+            editor._emit('focus');
+            return false;
+          },
+          blur() {
+            editor.container.classList.remove('is-focused');
+            editor._emit('blur');
+            return false;
+          }
+        },
+        handleClickOn(view, pos, node) {
+          // Let plugins react to clicks on nodes (e.g. images)
+          editor._emit('clickNode', { pos, node });
+          return false;
+        }
+      }
+    });
+  }
+
+  _dispatch(tr) {
+    if (this._destroyed) return;
+    const previous = this.view.state;
+    const state = previous.apply(tr);
+    this.view.updateState(state);
+
+    if (tr.docChanged) {
+      if (this.textarea) this.textarea.value = this.getContent();
+      this._renderStatus();
+      this._emit('change', { transaction: tr });
+    }
+    if (tr.docChanged || !previous.selection.eq(state.selection) || tr.storedMarksSet) {
+      if (this.toolbar) this.toolbar.update();
+      this._emit('selectionChange', { transaction: tr });
     }
   }
 
-  /**
-   * Registers core commands
-   * @private
-   */
   _registerCoreCommands() {
-    // Register command groups
-    registerFormattingCommands(this.commandRegistry);
-    registerAlignmentCommands(this.commandRegistry);
-    registerListCommands(this.commandRegistry);
+    const { marks, nodes } = this.schema;
+    const reg = (name, handler) => this.commandRegistry.register(name, handler);
+    const pm = (command) => () => this.run(command);
 
-    // Register undo/redo
-    this.commandRegistry.register('undo', () => {
-      this.history.undo();
-    });
+    reg('bold', pm(toggleMark(marks.bold)));
+    reg('italic', pm(toggleMark(marks.italic)));
+    reg('underline', pm(toggleMark(marks.underline)));
+    reg('strikethrough', pm(toggleMark(marks.strike)));
+    reg('code', pm(toggleMark(marks.code)));
+    reg('clearFormatting', pm(clearFormatting));
 
-    this.commandRegistry.register('redo', () => {
-      this.history.redo();
-    });
+    reg('undo', pm(undo));
+    reg('redo', pm(redo));
 
-    // Register format block (for headings)
-    this.commandRegistry.register('formatBlock', (value) => {
-      try {
-        document.execCommand('formatBlock', false, value);
-      } catch (error) {
-        console.error('Failed to format block:', error);
-      }
-    });
+    reg('justifyLeft', pm(setAlign('left')));
+    reg('justifyCenter', pm(setAlign('center')));
+    reg('justifyRight', pm(setAlign('right')));
+    reg('justifyFull', pm(setAlign('justify')));
 
-    // Register font name
-    this.commandRegistry.register('fontName', (value) => {
-      try {
-        document.execCommand('fontName', false, value);
-      } catch (error) {
-        console.error('Failed to set font:', error);
-      }
-    });
+    reg('insertUnorderedList', pm(toggleList(nodes.bullet_list)));
+    reg('insertOrderedList', pm(toggleList(nodes.ordered_list)));
+    reg('indent', pm(indent));
+    reg('outdent', pm(outdent));
+    reg('listIndent', () => this.run(sinkListItem(nodes.list_item), { focus: false }));
+    reg('listOutdent', () => this.run(liftListItem(nodes.list_item), { focus: false }));
+
+    reg('formatBlock', (value) => this.run(setBlock(value)));
+    reg('paragraph', pm(setBlock('p')));
+    [1, 2, 3, 4, 5, 6].forEach(level => reg(`heading${level}`, pm(setBlock(`h${level}`))));
+    reg('blockquote', pm(setBlock('blockquote')));
+    reg('codeBlock', () => this.run(setBlock(this.state.selection.$from.parent.type === nodes.code_block ? 'p' : 'pre')));
+    reg('insertHorizontalRule', pm(insertHorizontalRule));
+
+    reg('fontName', (value) => this.run(setFontFamily(value)));
+    reg('setTextColor', (value) => this.run(setTextColor(value)));
+    reg('setHighlight', (value) => this.run(setHighlight(value)));
+    reg('setLink', (attrs) => this.run(setLink(typeof attrs === 'string' ? { href: attrs } : (attrs || {}))));
+    reg('unsetLink', pm(removeLink));
+    reg('setImage', (attrs) => this.run(insertImage(attrs)));
+
+    reg('fullscreen', () => this.toggleFullscreen());
+
+    // v2 compatibility: strikethrough was a plugin; keep the old name working
+    reg('strikeThrough', pm(toggleMark(marks.strike)));
   }
 
-  /**
-   * Applies plugins to the editor
-   * @param {Array} plugins - Array of plugin classes
-   * @private
-   */
   _applyPlugins(plugins) {
     plugins.forEach(plugin => {
       try {
-        if (plugin && typeof plugin.init === 'function') {
-          plugin.init(this);
-        }
+        if (plugin && typeof plugin.init === 'function') plugin.init(this);
       } catch (error) {
-        console.error('Failed to initialize plugin:', error);
+        console.error('MaxiEditor: failed to initialize plugin', plugin && plugin.name, error);
       }
     });
   }
 
-  /**
-   * Checks if editor is empty and updates placeholder visibility
-   * @private
-   */
-  _checkContent() {
-    const text = (this.element.textContent || '').trim();
-    if (text === '') {
-      this.element.classList.add('empty');
-    } else {
-      this.element.classList.remove('empty');
-    }
+  // ------------------------------------------------------------------------
+  // Extension API (for plugins)
+  // ------------------------------------------------------------------------
+
+  /** Current ProseMirror state */
+  get state() {
+    return this.view.state;
   }
 
   /**
-   * Handles paste events
-   * @param {ClipboardEvent} e - Paste event
-   * @private
+   * Runs a ProseMirror command against the editor
+   * @param {Function} command - (state, dispatch, view) => boolean
+   * @param {{focus?: boolean}} options
+   * @returns {boolean}
    */
-  _handlePaste(e) {
-    // Check if paste handling is enabled
-    if (this.config.handlePaste === false) return;
-
-    e.preventDefault();
-
-    // Get pasted data
-    const html = e.clipboardData.getData('text/html');
-    const text = e.clipboardData.getData('text/plain');
-    const rtf = e.clipboardData.getData('text/rtf');
-
-    // Determine what to insert
-    let content;
-
-    if (this.config.pasteAsPlainText) {
-      // Plain text only
-      content = text;
-      try {
-        document.execCommand('insertText', false, content);
-      } catch (error) {
-        console.error('Failed to insert text:', error);
-      }
-      return;
-    }
-
-    // Handle different formats
-    if (html) {
-      // HTML content - sanitize if enabled
-      content = this.config.sanitize ? this.sanitizer.sanitize(html) : html;
-    } else if (text) {
-      // Plain text - convert newlines to <br> if preserveNewlines is true
-      if (this.config.preserveNewlines) {
-        content = text.replace(/\n/g, '<br>');
-      } else {
-        content = text;
-      }
-    } else {
-      // No content
-      return;
-    }
-
-    // Insert content
-    try {
-      if (this.config.pasteAsPlainText || !html) {
-        document.execCommand('insertText', false, text);
-      } else {
-        document.execCommand('insertHTML', false, content);
-      }
-    } catch (error) {
-      // Fallback to plain text
-      console.error('Failed to insert content:', error);
-      try {
-        document.execCommand('insertText', false, text);
-      } catch (fallbackError) {
-        console.error('Fallback insert also failed:', fallbackError);
-      }
-    }
+  run(command, { focus = true } = {}) {
+    if (this._readOnly) return false;
+    const result = command(this.view.state, (tr) => this.view.dispatch(tr), this.view);
+    if (focus && result) this.view.focus();
+    return result;
   }
 
   /**
-   * Includes Bootstrap Icons stylesheet
-   * @private
+   * Whether a registered command (or a ProseMirror command) can run now
+   * @param {string|Function} command
    */
-  _includeBootstrapIcons() {
-    const linkHref = 'https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css';
-
-    const isAlreadyIncluded = Array.from(document.styleSheets).some(
-      (sheet) => sheet.href === linkHref
-    );
-
-    if (!isAlreadyIncluded) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = linkHref;
-      document.head.appendChild(link);
-    }
+  can(command) {
+    if (this._readOnly) return false;
+    if (typeof command === 'function') return command(this.view.state, undefined, this.view);
+    if (command === 'undo') return undoDepth(this.view.state) > 0;
+    if (command === 'redo') return redoDepth(this.view.state) > 0;
+    if (command === 'indent') return indent(this.view.state);
+    if (command === 'outdent') return outdent(this.view.state);
+    return this.commandRegistry.has(command);
   }
 
   /**
-   * Registers a custom command
-   * @param {string} name - Command name
-   * @param {Function} handler - Command handler
+   * Registers a command
+   * @param {string} name
+   * @param {Function} handler - (value, editor) => any
    */
   registerCommand(name, handler) {
-    this.commandRegistry.register(name, handler);
+    this.commandRegistry.register(name, (value) => handler(value, this));
   }
 
   /**
-   * Executes a command
-   * @param {string} name - Command name
-   * @param {*} value - Optional value
-   * @returns {*} - Command result
+   * Executes a registered command
+   * @param {string} name
+   * @param {*} [value]
+   * @returns {*}
    */
   executeCommand(name, value = null) {
     return this.commandRegistry.execute(name, value);
   }
 
   /**
-   * Gets the editor content
-   * @returns {string} - HTML content
+   * Adds or replaces a toolbar item definition (see ui/toolbarItems.js)
+   * @param {string} name
+   * @param {Object} definition
    */
+  registerToolbarItem(name, definition) {
+    this.toolbarItems.set(name, { group: 'custom', ...definition });
+  }
+
+  /**
+   * Adds a ProseMirror plugin to the running editor
+   * @param {Plugin} plugin
+   */
+  addProseMirrorPlugin(plugin) {
+    const state = this.view.state;
+    this.view.updateState(state.reconfigure({ plugins: [...state.plugins, plugin] }));
+  }
+
+  /**
+   * Adds a keyboard shortcut
+   * @param {string} key - e.g. 'Mod-Shift-t'
+   * @param {string|Function} command - Command name or (editor) => boolean
+   */
+  addShortcut(key, command, description = '') {
+    this.keyboardHandler.register(key, command, description);
+  }
+
+  // ------------------------------------------------------------------------
+  // Content
+  // ------------------------------------------------------------------------
+
+  _parse(html) {
+    const clean = this.config.sanitize ? this.sanitizer.sanitize(html || '') : (html || '');
+    const doc = document.implementation.createHTMLDocument('');
+    const wrapper = doc.createElement('div');
+    wrapper.innerHTML = clean;
+    return PMDOMParser.fromSchema(this.schema).parse(wrapper);
+  }
+
+  /** @returns {string} HTML content ('' when the editor is empty) */
   getContent() {
-    return this.element.innerHTML;
+    if (this.isEmpty()) return '';
+    const fragment = DOMSerializer.fromSchema(this.schema).serializeFragment(this.view.state.doc.content);
+    const div = document.createElement('div');
+    div.appendChild(fragment);
+    return div.innerHTML;
+  }
+
+  /** Alias of getContent() */
+  getHTML() {
+    return this.getContent();
+  }
+
+  /** @returns {Object} The document as JSON */
+  getJSON() {
+    return this.view.state.doc.toJSON();
+  }
+
+  /** @returns {string} Plain text, blocks separated by blank lines */
+  getText() {
+    const doc = this.view.state.doc;
+    return doc.textBetween(0, doc.content.size, '\n\n', '\n');
   }
 
   /**
-   * Sets the editor content
-   * @param {string} content - HTML content
+   * Replaces the content
+   * @param {string} html - HTML (sanitized unless `sanitize: false`)
+   * @param {{addToHistory?: boolean, emitChange?: boolean}} options
    */
-  setContent(content) {
-    const sanitized = this.config.sanitize ? this.sanitizer.sanitize(content) : content;
-    this.element.innerHTML = sanitized;
-    this._checkContent();
+  setContent(html, { addToHistory = false, emitChange = true } = {}) {
+    const doc = this._parse(typeof html === 'string' ? html : '');
+    this._replaceDoc(doc, { addToHistory, emitChange });
   }
 
   /**
-   * Sets the editor height
-   * @param {string} height - Height value (e.g., '500px')
+   * Replaces the content from JSON produced by getJSON()
+   * @param {Object} json
    */
-  setHeight(height) {
-    this.element.style.height = height;
+  setJSON(json, { addToHistory = false, emitChange = true } = {}) {
+    const doc = this.schema.nodeFromJSON(json);
+    doc.check();
+    this._replaceDoc(doc, { addToHistory, emitChange });
+  }
+
+  _replaceDoc(doc, { addToHistory, emitChange }) {
+    const state = this.view.state;
+    const tr = state.tr.replaceWith(0, state.doc.content.size, doc.content);
+    // Content set from code is its own undo step, never merged with typing
+    if (addToHistory) closeHistory(tr);
+    else tr.setMeta('addToHistory', false);
+    if (!emitChange) tr.setMeta('maxiSilent', true);
+    this._silent = !emitChange;
+    this.view.dispatch(tr);
+    this._silent = false;
+  }
+
+  /** @returns {boolean} */
+  isEmpty() {
+    const doc = this.view.state.doc;
+    if (doc.childCount !== 1) return false;
+    const first = doc.firstChild;
+    return first.isTextblock && first.content.size === 0;
   }
 
   /**
-   * Sets the editor width
-   * @param {string} width - Width value (e.g., '800px')
-   */
-  setWidth(width) {
-    this.element.style.width = width;
-  }
-
-
-  /**
-   * Gets content statistics
-   * @returns {Object} Statistics object with character, word, and paragraph counts
+   * @returns {{characters:number, charactersWithSpaces:number, words:number, paragraphs:number, sentences:number, lines:number, readingTimeMinutes:number}}
    */
   getStats() {
-    const content = this.element.textContent || '';
-    const html = this.element.innerHTML || '';
-
-    // Character count (excluding whitespace)
-    const characters = content.replace(/\s/g, '').length;
-
-    // Character count (including whitespace)
-    const charactersWithSpaces = content.length;
-
-    // Word count
-    const words = content.trim() === '' ? 0 : content.trim().split(/\s+/).length;
-
-    // Paragraph count (count <p>, <div>, <h1-h6> tags)
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = html;
-    const paragraphElements = tempDiv.querySelectorAll('p, div, h1, h2, h3, h4, h5, h6');
-    const paragraphs = paragraphElements.length || (content.trim() === '' ? 0 : 1);
-
-    // Sentence count (approximate - counts periods, exclamation marks, question marks)
-    const sentences = content.trim() === '' ? 0 :
-      (content.match(/[.!?]+/g) || []).length || (content.trim() ? 1 : 0);
-
-    // Line count
-    const lines = content.trim() === '' ? 0 : content.split('\n').length;
-
+    const doc = this.view.state.doc;
+    const text = doc.textBetween(0, doc.content.size, '\n', '\n');
+    const trimmed = text.trim();
+    const words = trimmed === '' ? 0 : trimmed.split(/\s+/).length;
+    let paragraphs = 0;
+    doc.descendants((node) => {
+      if (node.isTextblock) {
+        if (node.textContent.trim() !== '') paragraphs++;
+        return false;
+      }
+      return true;
+    });
     return {
-      characters,
-      charactersWithSpaces,
+      characters: text.replace(/\s/g, '').length,
+      charactersWithSpaces: text.replace(/\n/g, '').length,
       words,
       paragraphs,
-      sentences,
-      lines,
-      // Reading time (assuming 200 words per minute)
+      sentences: trimmed === '' ? 0 : ((trimmed.match(/[.!?]+(\s|$)/g) || []).length || 1),
+      lines: trimmed === '' ? 0 : trimmed.split('\n').length,
       readingTimeMinutes: Math.ceil(words / 200)
     };
   }
 
-  /**
-   * Destroys the editor and cleans up resources
-   */
-  destroy() {
-    // Remove event listeners
-    if (this.element && this._boundCheckContent) {
-      this.element.removeEventListener('input', this._boundCheckContent);
-    }
-    if (this.element && this._boundPasteHandler) {
-      this.element.removeEventListener('paste', this._boundPasteHandler);
-    }
+  // ------------------------------------------------------------------------
+  // View & state
+  // ------------------------------------------------------------------------
 
-    // Destroy components
-    if (this.history) {
-      this.history.destroy();
-    }
+  focus() {
+    if (this.view) this.view.focus();
+  }
+
+  blur() {
+    if (this.view && this.view.hasFocus()) this.view.dom.blur();
+  }
+
+  hasFocus() {
+    return !!this.view && this.view.hasFocus();
+  }
+
+  /** @param {boolean} readOnly */
+  setReadOnly(readOnly) {
+    this._readOnly = !!readOnly;
+    this.container.classList.toggle('is-readonly', this._readOnly);
+    this.view.setProps({ editable: () => !this._readOnly });
+    if (this.toolbar) this.toolbar.update();
+  }
+
+  isReadOnly() {
+    return this._readOnly;
+  }
+
+  /** @param {string} height - e.g. '400px' or 'auto' */
+  setHeight(height) {
+    this.contentWrap.style.height = height && height !== 'auto' ? height : '';
+  }
+
+  /** @param {string} width - e.g. '800px' */
+  setWidth(width) {
+    this.container.style.width = width || '';
+  }
+
+  /** @param {boolean} [on] - Omit to toggle */
+  toggleFullscreen(on = !this.isFullscreen) {
+    this.isFullscreen = !!on;
+    this.container.classList.toggle('is-fullscreen', this.isFullscreen);
+    document.documentElement.classList.toggle('maxi-has-fullscreen', this.isFullscreen);
     if (this.toolbar) {
-      this.toolbar.destroy();
+      this.toolbar.update();
+      this.toolbar.scheduleOverflowCheck();
     }
-    if (this.keyboardHandler) {
-      this.keyboardHandler.destroy();
-    }
+    this.focus();
+    return true;
+  }
 
-    // Clear command registry
+  // ------------------------------------------------------------------------
+  // Theme
+  // ------------------------------------------------------------------------
+
+  /** @param {'light'|'dark'|'auto'} theme */
+  setTheme(theme) {
+    this.config.theme = theme;
+    this._applyTheme();
+  }
+
+  /** @param {string|null} color - CSS colour for buttons, focus rings and links */
+  setAccentColor(color) {
+    this.config.accentColor = color;
+    this._applyTheme();
+  }
+
+  _resolvedTheme() {
+    if (this.config.theme === 'dark') return 'dark';
+    if (this.config.theme === 'auto' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  }
+
+  _applyTheme() {
+    if (this.config.theme === 'auto' && !this._mediaQuery && typeof window.matchMedia === 'function') {
+      this._mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      this._onSchemeChange = () => this._applyTheme();
+      this._mediaQuery.addEventListener('change', this._onSchemeChange);
+    }
+    this.applyThemeTo(this.container);
+    if (this.popovers) this.popovers.all.forEach(p => this.applyThemeTo(p.element));
+  }
+
+  /** Copies the theme and accent colour onto an element (used by popovers) */
+  applyThemeTo(el) {
+    el.classList.add('maxi-root');
+    el.dataset.maxiTheme = this._resolvedTheme();
+    if (this.config.accentColor) el.style.setProperty('--maxi-accent', this.config.accentColor);
+    else el.style.removeProperty('--maxi-accent');
+  }
+
+  // ------------------------------------------------------------------------
+  // Notifications
+  // ------------------------------------------------------------------------
+
+  /**
+   * Shows a short, non-blocking message (replaces alert())
+   * @param {string} message
+   * @param {'info'|'success'|'error'} [type]
+   */
+  notify(message, type = 'info') {
+    let region = document.querySelector('.maxi-toasts');
+    if (!region) {
+      region = document.createElement('div');
+      region.className = 'maxi-toasts';
+      region.setAttribute('role', 'status');
+      region.setAttribute('aria-live', 'polite');
+      document.body.appendChild(region);
+    }
+    this.applyThemeTo(region);
+    const toast = document.createElement('div');
+    toast.className = `maxi-toast is-${type}`;
+    const iconName = type === 'error' ? 'alert' : type === 'success' ? 'checkCircle' : 'info';
+    toast.innerHTML = `${icon(iconName)}<span>${escapeHTML(message)}</span>`;
+    region.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('is-leaving');
+      setTimeout(() => toast.remove(), 200);
+    }, 3000);
+    this._emit('notify', { message, type });
+  }
+
+  // ------------------------------------------------------------------------
+  // Events
+  // ------------------------------------------------------------------------
+
+  /**
+   * Subscribes to an event: 'change', 'focus', 'blur', 'selectionChange', 'destroy'
+   * @returns {Function} Unsubscribe function
+   */
+  on(event, handler) {
+    if (!this._listeners.has(event)) this._listeners.set(event, new Set());
+    this._listeners.get(event).add(handler);
+    return () => this.off(event, handler);
+  }
+
+  off(event, handler) {
+    const set = this._listeners.get(event);
+    if (set) set.delete(handler);
+  }
+
+  _emit(event, detail = {}) {
+    if (event === 'change' && this._silent) return;
+    const callbackName = { change: 'onChange', focus: 'onFocus', blur: 'onBlur', selectionChange: 'onSelectionChange' }[event];
+    if (callbackName && typeof this.config[callbackName] === 'function') {
+      try { this.config[callbackName](this, detail); } catch (e) { console.error(e); }
+    }
+    const set = this._listeners.get(event);
+    if (set) set.forEach(fn => { try { fn(this, detail); } catch (e) { console.error(e); } });
+  }
+
+  _renderStatus() {
+    if (!this.statusElement || this.statusElement.hidden) return;
+    const stats = this.getStats();
+    this.statusElement.innerHTML = `
+      <span>${stats.words.toLocaleString()} ${stats.words === 1 ? 'word' : 'words'}</span>
+      <span>${stats.characters.toLocaleString()} characters</span>
+      <span>${Math.max(1, stats.readingTimeMinutes)} min read</span>`;
+  }
+
+  // ------------------------------------------------------------------------
+  // v2 compatibility
+  // ------------------------------------------------------------------------
+
+  /** v2 History-like facade */
+  get history() {
+    const editor = this;
+    return {
+      undo: () => editor.run(undo),
+      redo: () => editor.run(redo),
+      canUndo: () => undoDepth(editor.view.state) > 0,
+      canRedo: () => redoDepth(editor.view.state) > 0,
+      depth: () => undoDepth(editor.view.state),
+      clear: () => {
+        const s = editor.view.state;
+        editor.view.updateState(EditorState.create({ doc: s.doc, selection: s.selection, plugins: s.plugins }));
+        if (editor.toolbar) editor.toolbar.update();
+      }
+    };
+  }
+
+  // ------------------------------------------------------------------------
+  // Lifecycle
+  // ------------------------------------------------------------------------
+
+  /** Removes the editor and restores the original element with the current content */
+  destroy() {
+    if (this._destroyed) return;
+    const html = this.getContent();
+    this._emit('destroy');
+    this._destroyed = true;
+
+    if (this.isFullscreen) document.documentElement.classList.remove('maxi-has-fullscreen');
+    if (this._mediaQuery) this._mediaQuery.removeEventListener('change', this._onSchemeChange);
+    this.popovers.destroy();
+    if (this.toolbar) this.toolbar.destroy();
+    this.keyboardHandler.destroy();
+    this.view.destroy();
     this.commandRegistry.clear();
+    this._listeners.clear();
 
-    // Remove contenteditable
-    if (this.element) {
-      this.element.contentEditable = false;
-      this.element.classList.remove('maxi-editor');
+    if (this.textarea) {
+      this.textarea.value = html;
+      this.textarea.hidden = false;
+      this.container.remove();
+    } else {
+      const el = this.container;
+      el.classList.remove('maxi', 'maxi-root', 'is-focused', 'is-fullscreen', 'is-readonly');
+      delete el.dataset.maxiTheme;
+      el.style.removeProperty('--maxi-accent');
+      el.innerHTML = html;
     }
 
-    // Clear references
     this.element = null;
-    this.config = null;
+    this.toolbar = null;
   }
 
   /**
-   * Static factory method to create an editor
-   * @param {string} selector - CSS selector
-   * @param {Object} config - Configuration options
-   * @returns {MaxiEditor} - Editor instance
+   * Creates an editor
+   * @param {string|HTMLElement} selector - CSS selector or element
+   * @param {Object} config
+   * @returns {MaxiEditor}
    */
   static set(selector, config = {}) {
-    const element = document.querySelector(selector);
+    const element = typeof selector === 'string' ? document.querySelector(selector) : selector;
     if (!element) {
       throw new Error(`Editor element not found: ${selector}`);
     }
-
     return new MaxiEditor(element, config);
   }
 }

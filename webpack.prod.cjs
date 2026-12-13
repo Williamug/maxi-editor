@@ -12,13 +12,19 @@ module.exports = {
     ...common.output,
     clean: true
   },
+  // ProseMirror makes up most of the bundle (~110 KB gzipped in total)
+  performance: {
+    maxAssetSize: 420 * 1024,
+    maxEntrypointSize: 460 * 1024
+  },
   optimization: {
     minimize: true,
     minimizer: [
       new TerserPlugin({
         terserOptions: {
           compress: {
-            drop_console: true
+            // Keep console.warn/error: they report misconfiguration
+            pure_funcs: ['console.log', 'console.debug', 'console.info']
           },
           output: {
             comments: false
