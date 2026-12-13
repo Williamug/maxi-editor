@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-13
+
 ### Added
 - **Laravel and Livewire package** (`composer require williamug/maxi-editor`): `<x-maxi-editor wire:model="body" />` works with `wire:model` and its modifiers, server-side changes, validation errors, `@if` and `wire:navigate`, on Livewire 3 and 4 and Laravel 12 and 13. The `WithMaxiEditorUploads` trait uploads pasted and dropped images through Livewire and stores them on a disk. In plain Blade forms the component keeps `old()` input. `@maxiEditorAssets` serves the script and stylesheet from the package (or jsDelivr). See [docs/LARAVEL.md](docs/LARAVEL.md)
 - `data-maxi-editor`: turns a textarea or div into an editor with no JavaScript, with a preset name (`full`, `minimal`) or JSON options; the plugins the toolbar needs are added automatically. Elements added later are picked up and removed ones cleaned up (`startAutoInit()`, started automatically by the CDN build; also `autoInit()`, `initElement()`)
@@ -220,7 +222,8 @@ editor.destroy(); // Always call when done
 
 ---
 
-[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Williamug/maxi-editor/compare/v2.0.1...v3.0.0
 [2.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v2.0.0
 [1.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v1.0.0
