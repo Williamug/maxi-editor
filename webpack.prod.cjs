@@ -1,44 +1,16 @@
-const path = require('path');
+/**
+ * Production build: minified UMD bundle + extracted CSS in dist/.
+ */
 const TerserPlugin = require('terser-webpack-plugin');
-const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
+const common = require('./webpack.common.cjs');
 
 module.exports = {
+  ...common,
   mode: 'production',
-  entry: {
-    'maxi-editor': './src/index.js',
-    'maxi-editor-styles': './src/maxi-editor.css'
-  },
   output: {
-    path: path.resolve(__dirname, 'dist'),
-    filename: (pathData) => {
-      return pathData.chunk.name === 'maxi-editor' ? 'maxi-editor.min.js' : '[name].js';
-    },
-    library: {
-      name: 'MaxiEditor',
-      type: 'umd',
-      export: 'default'
-    },
-    globalObject: 'this',
+    ...common.output,
     clean: true
-  },
-  module: {
-    rules: [
-      {
-        test: /\.js$/,
-        exclude: /node_modules/,
-        use: {
-          loader: 'babel-loader',
-          options: {
-            presets: ['@babel/preset-env']
-          }
-        }
-      },
-      {
-        test: /\.css$/,
-        use: [MiniCssExtractPlugin.loader, 'css-loader']
-      }
-    ]
   },
   optimization: {
     minimize: true,
@@ -56,11 +28,5 @@ module.exports = {
       }),
       new CssMinimizerPlugin()
     ]
-  },
-  plugins: [
-    new MiniCssExtractPlugin({
-      filename: 'maxi-editor.min.css'
-    })
-  ],
-  devtool: 'source-map'
+  }
 };

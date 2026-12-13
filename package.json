@@ -3,12 +3,35 @@
   "type": "module",
   "version": "2.0.0",
   "description": "MaxiEditor is a free, open source, lightweight, customizable rich text editor designed for easy integration with web projects. It offers essential text editing features with a flexible toolbar, user-configurable size, and plugin architecture for extended functionality.",
-  "main": "maxi-editor.js",
+  "main": "dist/maxi-editor.min.js",
+  "module": "src/index.js",
+  "style": "dist/maxi-editor.min.css",
+  "exports": {
+    ".": {
+      "import": "./src/index.js",
+      "default": "./dist/maxi-editor.min.js"
+    },
+    "./plugins": "./src/plugins/index.js",
+    "./style.css": "./dist/maxi-editor.min.css",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/__tests__",
+    "!src/test-fixtures.js",
+    "docs"
+  ],
+  "sideEffects": [
+    "*.css",
+    "./src/umd.js"
+  ],
   "publishConfig": {
     "registry": "https://npm.pkg.github.com/"
   },
   "scripts": {
-    "dev": "webpack --mode development --watch",
+    "dev": "webpack serve --config webpack.dev.cjs",
     "build": "webpack --config webpack.prod.cjs",
     "test": "jest --config=jest.config.cjs",
     "test:watch": "jest --config=jest.config.cjs --watch",
@@ -50,9 +73,18 @@
     "jest-environment-jsdom": "^30.2.0",
     "mini-css-extract-plugin": "^2.9.4",
     "terser-webpack-plugin": "^5.3.16",
-    "webpack-cli": "^6.0.1"
+    "webpack": "^5.113.0",
+    "webpack-cli": "^6.0.1",
+    "webpack-dev-server": "^5.2.7"
   },
   "dependencies": {
-    "dompurify": "^3.3.1"
-  }
+    "dompurify": "^3.5.1"
+  },
+  "browserslist": [
+    "chrome >= 100",
+    "edge >= 100",
+    "firefox >= 100",
+    "safari >= 15.4",
+    "ios_saf >= 15.4"
+  ]
 }

@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main", "v2.x"]
+    branches: ["main", "v2.x", "v2.x-2", "phase-*/**"]
   pull_request:
-    branches: ["main", "v2.x"]
+    branches: ["main", "v2.x", "v2.x-2", "phase-*/**"]
 
 jobs:
   test:
@@ -15,7 +15,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Run tests
-        run: npx jest
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Check dist is up to date
+        run: |
+          if ! git diff --quiet -- dist; then
+            echo "::error::dist/ is out of date. Run 'npm run build' and commit the result."
+            git diff --stat -- dist
+            exit 1
+          fi

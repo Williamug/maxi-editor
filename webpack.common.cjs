@@ -1,11 +1,18 @@
+/**
+ * Shared webpack configuration for the UMD/CDN bundle.
+ * Used by webpack.prod.cjs (npm run build) and webpack.dev.cjs (npm run dev).
+ */
 const path = require('path');
+const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 
 module.exports = {
-  mode: 'production',
-  entry: './src/index.js',
+  entry: {
+    'maxi-editor': './src/umd.js'
+  },
   output: {
-    filename: 'maxi-editor.min.js',
     path: path.resolve(__dirname, 'dist'),
+    filename: '[name].min.js',
+    publicPath: '/dist/',
     library: {
       name: 'MaxiEditor',
       type: 'umd',
@@ -27,12 +34,14 @@ module.exports = {
       },
       {
         test: /\.css$/,
-        use: ['style-loader', 'css-loader']
+        use: [MiniCssExtractPlugin.loader, 'css-loader']
       }
     ]
   },
-  devtool: 'source-map',
-  optimization: {
-    minimize: true
-  }
+  plugins: [
+    new MiniCssExtractPlugin({
+      filename: '[name].min.css'
+    })
+  ],
+  devtool: 'source-map'
 };
