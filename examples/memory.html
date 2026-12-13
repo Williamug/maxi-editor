@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Memory Leak Test - MaxiEditor</title>
+  <link rel="stylesheet" href="../dist/maxi-editor.min.css">
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -50,6 +51,7 @@
   </style>
 </head>
 <body>
+  <p><a href="./">&larr; Back to playground</a></p>
   <h1>MaxiEditor - Memory Management Tests</h1>
 
   <div class="test-section">
@@ -88,9 +90,9 @@
     <div id="memory-stats" class="stats"></div>
   </div>
 
-  <script type="module">
-    import MaxiEditor from './src/index.js';
-    import { HighlightPlugin } from './src/index.js';
+  <script src="../dist/maxi-editor.min.js"></script>
+  <script>
+    const { HighlightPlugin } = MaxiEditor;
 
     let monitoringInterval;
 

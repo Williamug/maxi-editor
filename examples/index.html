@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MaxiEditor Playground</title>
+  <link rel="stylesheet" href="../dist/maxi-editor.min.css">
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --text: #1f2328;
+      --muted: #656d76;
+      --border: #d8dee4;
+      --accent: #2563eb;
+      --ok: #1a7f37;
+      --bad: #cf222e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header h1 { font-size: 18px; margin: 0; }
+    header nav { display: flex; gap: 12px; margin-left: auto; font-size: 14px; }
+    header a { color: var(--accent); text-decoration: none; }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 24px;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .panel h2 { font-size: 14px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .panel + .panel { margin-top: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.ctl {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f6f8fa;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.ctl:hover { background: #eef1f4; }
+    button.ctl.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    label.toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    pre {
+      margin: 0;
+      max-height: 260px;
+      overflow: auto;
+      background: #0d1117;
+      color: #e6edf3;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    dl.stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; font-size: 13px; }
+    dl.stats dt { color: var(--muted); }
+    dl.stats dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+    ul.checks { list-style: none; padding: 0; margin: 10px 0 0; font-size: 13px; }
+    ul.checks li { padding: 3px 0; }
+    .pass { color: var(--ok); }
+    .fail { color: var(--bad); }
+    .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+    kbd {
+      font-size: 11px;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      background: #f6f8fa;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MaxiEditor Playground</h1>
+    <span class="badge" id="version-badge">UMD build</span>
+    <nav>
+      <a href="./">Playground</a>
+      <a href="./memory.html">Memory tests</a>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <div class="panel">
+        <div id="editor"></div>
+        <p class="hint">
+          Try: select text and press <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd>, <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> for a link,
+          the colour and table buttons, or paste content from another page.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h2>Output HTML</h2>
+        <pre id="output">Click "Get HTML" to see the editor output.</pre>
+      </div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <h2>Actions</h2>
+        <div class="row">
+          <button class="ctl primary" id="btn-get">Get HTML</button>
+          <button class="ctl" id="btn-sample">Load sample</button>
+          <button class="ctl" id="btn-clear">Clear</button>
+          <button class="ctl" id="btn-recreate">Destroy &amp; recreate</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="toggle"><input type="checkbox" id="opt-sanitize" checked> Sanitize</label>
+          <label class="toggle"><input type="checkbox" id="opt-plain-paste"> Paste as plain text</label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Stats</h2>
+        <dl class="stats" id="stats"></dl>
+      </div>
+
+      <div class="panel">
+        <h2>Security checks</h2>
+        <p class="hint" style="margin-top:0">Feeds known XSS payloads through <code>setContent()</code> and checks the result.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="ctl" id="btn-xss">Run XSS checks</button>
+        </div>
+        <ul class="checks" id="xss-results"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <script src="../dist/maxi-editor.min.js"></script>
+  <script>
+    const {
+      HighlightPlugin, InsertLinkPlugin, RemoveLinkPlugin, StrikeThroughPlugin,
+      TablePlugin, TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin, Sanitizer
+    } = MaxiEditor;
+
+    const SAMPLE = `
+      <h1>Welcome to MaxiEditor</h1>
+      <p>This is a <strong>playground</strong> for testing the editor in a real browser.
+         It has <em>italic</em>, <u>underline</u> and <s>strikethrough</s> text,
+         plus a <a href="https://github.com/Williamug/maxi-editor">link</a>.</p>
+      <h2>A list</h2>
+      <ul><li>First item</li><li>Second item</li><li>Third item</li></ul>
+      <p style="text-align: center;">Centered paragraph.</p>
+    `;
+
+    let editor = null;
+
+    function createEditor(content) {
+      editor = MaxiEditor.set('#editor', {
+        toolbar: [
+          'headingSelector', 'fontSelector',
+          'bold', 'italic', 'underline', 'strikethrough',
+          'textColor', 'backgroundColor', 'highlight',
+          'justifyLeft', 'justifyCenter', 'justifyRight',
+          'insertUnorderedList', 'insertOrderedList', 'indent', 'outdent',
+          'insertLink', 'removeLink', 'insertImage', 'insertTable',
+          'undo', 'redo'
+        ],
+        plugins: [
+          HighlightPlugin, InsertLinkPlugin, RemoveLinkPlugin, StrikeThroughPlugin,
+          TablePlugin, TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin
+        ],
+        height: '360px',
+        placeholder: 'Start writing something great…',
+        sanitize: document.getElementById('opt-sanitize').checked,
+        pasteAsPlainText: document.getElementById('opt-plain-paste').checked
+      });
+      editor.element.addEventListener('input', renderStats);
+      if (content !== undefined) editor.setContent(content);
+      renderStats();
+    }
+
+    function renderStats() {
+      const stats = editor.getStats();
+      const labels = {
+        characters: 'Characters', charactersWithSpaces: 'With spaces', words: 'Words',
+        paragraphs: 'Blocks', sentences: 'Sentences', readingTimeMinutes: 'Reading time (min)'
+      };
+      document.getElementById('stats').innerHTML = Object.entries(labels)
+        .map(([key, label]) => `<dt>${label}</dt><dd>${stats[key]}</dd>`).join('');
+    }
+
+    function recreate() {
+      const content = editor.getContent();
+      editor.destroy();
+      createEditor(content);
+    }
+
+    document.getElementById('btn-get').addEventListener('click', () => {
+      document.getElementById('output').textContent = editor.getContent() || '(empty)';
+    });
+    document.getElementById('btn-sample').addEventListener('click', () => {
+      editor.setContent(SAMPLE);
+      renderStats();
+    });
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      editor.setContent('');
+      renderStats();
+    });
+    document.getElementById('btn-recreate').addEventListener('click', recreate);
+    document.getElementById('opt-sanitize').addEventListener('change', recreate);
+    document.getElementById('opt-plain-paste').addEventListener('change', recreate);
+
+    // --- Security checks -------------------------------------------------
+    const PAYLOADS = [
+      ['Tab-encoded javascript: link', '<a href="java&#x09;script:alert(1)">click</a>'],
+      ['Entity-encoded javascript: link', '<a href="&#106;avascript:alert(1)">click</a>'],
+      ['Image onerror handler', '<img src="x" onerror="alert(1)">'],
+      ['Script tag', '<script>alert(1)<\/script><p>text</p>'],
+      ['SVG onload', '<svg onload="alert(1)"></svg>'],
+      ['iframe', '<iframe src="javascript:alert(1)"></iframe>']
+    ];
+
+    function isDangerous(html) {
+      const box = document.createElement('div');
+      box.innerHTML = html.replace(/<script/gi, '<x-script'); // inspect without executing
+      if (box.querySelector('x-script, iframe, svg, object, embed')) return true;
+      for (const el of box.querySelectorAll('*')) {
+        for (const attr of el.attributes) {
+          if (attr.name.startsWith('on')) return true;
+          if (['href', 'src'].includes(attr.name) &&
+              /^javascript:/i.test(attr.value.replace(/[\u0000- ]/g, ''))) return true;
+        }
+      }
+      return false;
+    }
+
+    document.getElementById('btn-xss').addEventListener('click', () => {
+      if (!editor.config.sanitize) {
+        // With sanitization off the payloads would really execute in this page.
+        document.getElementById('xss-results').innerHTML =
+          '<li class="fail">Turn "Sanitize" back on to run the checks safely.</li>';
+        return;
+      }
+      const previous = editor.getContent();
+      const results = PAYLOADS.map(([name, payload]) => {
+        editor.setContent(payload);
+        const ok = !isDangerous(editor.getContent());
+        return `<li class="${ok ? 'pass' : 'fail'}">${ok ? '✓' : '✗'} ${name}</li>`;
+      });
+      editor.setContent(previous);
+      const engine = Sanitizer.isDOMPurifyAvailable() ? 'DOMPurify' : 'built-in fallback';
+      results.push(`<li>Sanitizer engine: <strong>${engine}</strong>${editor.config.sanitize ? '' : ' <span class="fail">(sanitize is OFF)</span>'}</li>`);
+      document.getElementById('xss-results').innerHTML = results.join('');
+      renderStats();
+    });
+
+    createEditor(SAMPLE);
+  </script>
+</body>
+</html>
