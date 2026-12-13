@@ -29,6 +29,8 @@ The element can be:
 
 Or skip JavaScript and write `<textarea data-maxi-editor>`: see [Creating editors from markup](#creating-editors-from-markup).
 
+In React, Vue or Svelte, use the components instead: see [React, Vue and Svelte](FRAMEWORKS.md).
+
 `MaxiEditor.set()` throws if the selector matches nothing. Creating a second editor on the same element isn't supported: call `destroy()` first.
 
 ## Options

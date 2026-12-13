@@ -75,6 +75,9 @@ npx playwright test e2e/ux.spec.js --headed
 # TypeScript types
 npm run test:types
 
+# React, Vue and Svelte components, in a Vite app built for production
+npm run test:frameworks
+
 # Laravel package (needs PHP 8.2+ and Composer)
 composer install
 composer test               # PHPUnit
@@ -82,6 +85,8 @@ npm run test:livewire       # browser tests against the workbench app (Livewire,
 ```
 
 The Laravel package's browser tests run against a small app in `workbench/`, served from this repository by Orchestra Testbench (`composer serve`). CI runs them with Livewire 3 and 4. To try Livewire 3 locally, run `composer require --dev "livewire/livewire:^3.0" "orchestra/testbench:10.*" -W` (and don't commit the change to `composer.json`).
+
+The framework components (`src/integrations/react.js`, `vue.js`, `svelte.js`) are thin adapters over `src/integrations/binding.js`; put shared behaviour there. Their unit tests are in `src/__tests__/frameworks.test.js`, and `e2e/frameworks/` imports them by package name, as an app would.
 
 Unit tests live in `src/__tests__/`. Behaviour that needs real layout, focus, input or clipboard, and every accessibility check, belongs in `e2e/`. UI changes must keep `e2e/a11y.spec.js` passing in both themes.
 

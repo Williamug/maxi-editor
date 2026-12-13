@@ -155,17 +155,32 @@ Whatever the toolbar, every editor has the floating toolbar on selected text, th
 
 ## Using it with a JavaScript framework
 
-Dedicated React, Vue and Svelte components are planned. Until then, the editor works in any framework that lets you run code when an element appears and disappears:
+The same package has components for React, Vue and Svelte:
 
-1. Render an empty element that the framework doesn't otherwise touch, such as a `<div>` with no children.
-2. When it mounts, create the editor: `const editor = MaxiEditor.set(element, { content: initialHtml, onChange: (e) => setValue(e.getContent()) })`.
-3. When the value changes from outside, call `editor.setContent(html, { emitChange: false })` if it differs from `editor.getContent()`.
-4. When it unmounts, call `editor.destroy()`.
+```jsx
+import { MaxiEditor } from 'maxi-editor/react';
+<MaxiEditor value={body} onChange={setBody} />
+```
 
-The editor is safe to import during server-side rendering, but it can only be created in the browser.
+```vue
+<script setup>
+import { MaxiEditor } from 'maxi-editor/vue';
+</script>
+<template><MaxiEditor v-model="body" /></template>
+```
+
+```svelte
+<script>
+  import MaxiEditor from 'maxi-editor/svelte/MaxiEditor.svelte';
+</script>
+<MaxiEditor bind:value={body} />
+```
+
+They work with Next.js, Nuxt and SvelteKit too. See [React, Vue and Svelte](FRAMEWORKS.md).
 
 ## Where next
 
+- [React, Vue and Svelte](FRAMEWORKS.md).
 - [Forms](FORMS.md): forms with no JavaScript, validation, Alpine, uploading images to your server, and accepting HTML on the server.
 - [Laravel and Livewire](LARAVEL.md).
 - [API reference](API.md): every option, method, event and command.

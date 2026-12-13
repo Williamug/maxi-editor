@@ -18,6 +18,7 @@
 - [A closer look](#a-closer-look)
 - [Quick start](#quick-start)
 - [Laravel and Livewire](#laravel-and-livewire)
+- [React, Vue and Svelte](#react-vue-and-svelte)
 - [Installation](#installation)
 - [Features](#features)
 - [Using the editor in a form](#using-the-editor-in-a-form)
@@ -29,7 +30,7 @@
 - [Upgrading from v2](#upgrading-from-v2)
 - [Development](#development)
 
-**Guides:** [Getting started](docs/GETTING_STARTED.md) · [Forms](docs/FORMS.md) · [Laravel and Livewire](docs/LARAVEL.md) · [API reference](docs/API.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Accessibility](docs/ACCESSIBILITY.md)
+**Guides:** [Getting started](docs/GETTING_STARTED.md) · [Forms](docs/FORMS.md) · [Laravel and Livewire](docs/LARAVEL.md) · [React, Vue and Svelte](docs/FRAMEWORKS.md) · [API reference](docs/API.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Accessibility](docs/ACCESSIBILITY.md)
 
 ## A closer look
 
@@ -162,6 +163,28 @@ That's it. `wire:model` and its `.live`, `.blur` and `.debounce` modifiers work,
 
 Full guide: [docs/LARAVEL.md](docs/LARAVEL.md).
 
+## React, Vue and Svelte
+
+Components for each come in the same package (`npm install maxi-editor`); React, Vue and Svelte are optional peer dependencies.
+
+```jsx
+// React (and Next.js)
+import { MaxiEditor } from 'maxi-editor/react';
+<MaxiEditor value={body} onChange={setBody} />
+```
+
+```vue
+<!-- Vue (and Nuxt) -->
+<MaxiEditor v-model="body" />   <!-- import { MaxiEditor } from 'maxi-editor/vue' -->
+```
+
+```svelte
+<!-- Svelte 5 (and SvelteKit) -->
+<MaxiEditor bind:value={body} />   <!-- import MaxiEditor from 'maxi-editor/svelte/MaxiEditor.svelte' -->
+```
+
+Every editor option is a prop, the plugins the toolbar needs are added for you, the cursor stays put while the value round-trips, and `name="body"` adds a hidden input for form posts and server actions. They render on the server, so Next.js, Nuxt and SvelteKit need no client-only wrappers. Svelte 3 and 4 get an action, `use:maxiEditor`. Full guide: [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md).
+
 ## Installation
 
 ### CDN
@@ -221,6 +244,7 @@ Icons are built in, so the editor makes no extra network requests.
 **For developers**
 - Clean HTML or JSON output, `onChange` and other events, and read-only mode.
 - `<textarea data-maxi-editor>` needs no JavaScript, and the textarea stays in step both ways, so forms, Livewire's `wire:model` and Alpine's `x-model` just work. There's a [Laravel package](docs/LARAVEL.md) too.
+- [React, Vue and Svelte components](docs/FRAMEWORKS.md), with server-side rendering in Next.js, Nuxt and SvelteKit.
 - TypeScript types included.
 - A plugin API for commands, toolbar items, shortcuts, slash commands and ProseMirror plugins.
 - Everything loaded or pasted is sanitized with [DOMPurify](https://github.com/cure53/DOMPurify) (bundled), and the document schema only allows known elements and safe URLs.
@@ -448,6 +472,7 @@ npm run dev       # dev server with live reload (URL printed on startup, usually
 npm test          # unit tests (Jest + jsdom)
 npm run test:e2e  # build, then browser and accessibility tests (Playwright + axe)
 npm run test:types  # check the TypeScript types
+npm run test:frameworks  # the React, Vue and Svelte components in a Vite app (e2e/frameworks)
 npm run build     # build dist/
 ```
 
@@ -466,6 +491,9 @@ The `examples/` folder has:
 - `index.html`: a playground with every plugin enabled, theme and read-only switches, live HTML/JSON output and built-in XSS checks.
 - `showcase.html`: a realistic document with one-click scenes in both themes, used for the screenshots above.
 - `memory.html`: memory and performance tests.
+- `forms.html`: forms with `data-maxi-editor` and no JavaScript.
+
+`e2e/frameworks/` is a small Vite app using the React, Vue and Svelte components; `npm run test:frameworks` builds and tests it.
 
 `dist/` is committed so the jsDelivr GitHub CDN can serve it. Run `npm run build` and commit the result when you change `src/`; CI fails if `dist/` is out of date.
 
