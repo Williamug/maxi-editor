@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-13
+
 ### Added
 - **React, Vue and Svelte components**, in the same package: `maxi-editor/react` (`<MaxiEditor value onChange />`, React 18 and 19), `maxi-editor/vue` (`<MaxiEditor v-model />`, Vue 3), `maxi-editor/svelte/MaxiEditor.svelte` (`bind:value`, Svelte 5) and a `use:maxiEditor` action for Svelte 3, 4 and 5. Every editor option is a prop, the toolbar's plugins are added automatically, `name` adds a hidden input for form posts and server actions, and they render on the server (Next.js, Nuxt, SvelteKit). React, Vue and Svelte are optional peer dependencies. See [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md)
 
@@ -225,7 +227,8 @@ editor.destroy(); // Always call when done
 
 ---
 
-[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/Williamug/maxi-editor/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Williamug/maxi-editor/compare/v2.0.1...v3.0.0
 [2.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v2.0.0
