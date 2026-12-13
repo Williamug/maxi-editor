@@ -71,7 +71,17 @@ npm run test:e2e
 
 # One browser test file, with the browser visible
 npx playwright test e2e/ux.spec.js --headed
+
+# TypeScript types
+npm run test:types
+
+# Laravel package (needs PHP 8.2+ and Composer)
+composer install
+composer test               # PHPUnit
+npm run test:livewire       # browser tests against the workbench app (Livewire, forms, Alpine)
 ```
+
+The Laravel package's browser tests run against a small app in `workbench/`, served from this repository by Orchestra Testbench (`composer serve`). CI runs them with Livewire 3 and 4. To try Livewire 3 locally, run `composer require --dev "livewire/livewire:^3.0" "orchestra/testbench:10.*" -W` (and don't commit the change to `composer.json`).
 
 Unit tests live in `src/__tests__/`. Behaviour that needs real layout, focus, input or clipboard, and every accessibility check, belongs in `e2e/`. UI changes must keep `e2e/a11y.spec.js` passing in both themes.
 

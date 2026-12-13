@@ -1,0 +1,21 @@
+# A small Laravel app served from this package with `composer serve`
+# (vendor/bin/testbench serve), used by the Livewire browser tests in
+# laravel/e2e. Works with Livewire 3 and 4.
+providers:
+  - Livewire\LivewireServiceProvider
+  - Williamug\MaxiEditor\MaxiEditorServiceProvider
+  - Workbench\App\Providers\WorkbenchServiceProvider
+
+env:
+  - APP_KEY="base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10="
+  - APP_DEBUG=true
+  - SESSION_DRIVER=file
+  - CACHE_STORE=array
+  - FILESYSTEM_DISK=local
+
+workbench:
+  start: /post
+  install: false
+  discovers:
+    web: true
+    views: true
