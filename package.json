@@ -1,7 +1,7 @@
 {
   "name": "@williamug/maxi-editor",
   "type": "module",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "MaxiEditor is a free, open source, modern rich text editor built on ProseMirror: a clean, themeable UI with a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, plus a plugin architecture and sanitized, predictable HTML output.",
   "main": "dist/maxi-editor.min.js",
   "module": "src/index.js",
