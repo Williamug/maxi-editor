@@ -6,12 +6,56 @@
 ![GitHub License](https://img.shields.io/github/license/williamug/maxi-editor)
 ![WCAG 2.1 AA](https://img.shields.io/badge/accessibility-WCAG%202.1%20AA-4f46e5)
 
-**A modern rich text editor for the web.** Clean UI, a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, from one script and one stylesheet. Built on [ProseMirror](https://prosemirror.net), so editing behaves the same in every browser and the output is clean, predictable HTML.
+**The rich text editor that works with your stack.** A floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, with clean, safe HTML out. Put it in a plain form, bind it with Livewire's `wire:model`, or use the React, Vue and Svelte components. Built on [ProseMirror](https://prosemirror.net), free and MIT licensed.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/maxi-editor-overview-dark.png">
-  <img src="images/maxi-editor-overview-light.png" alt="MaxiEditor showing a product launch plan with headings, highlighted and coloured text, a link, a task list and a table">
-</picture>
+<p align="center">
+  <img src="images/maxi-editor-demo.gif" width="800" alt="Typing in MaxiEditor: a Markdown heading, bold text from the floating toolbar, a task list and a table inserted from the slash menu">
+</p>
+
+<p align="center">
+  <a href="docs/GETTING_STARTED.md"><strong>Get started</strong></a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/API.md">API reference</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+## Pick your stack
+
+The same editor, options and HTML everywhere: one npm package, one Composer package.
+
+**Plain HTML.** No build step and no JavaScript to write. The textarea stays in step, so the form submits the HTML:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.css">
+<script src="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.js" defer></script>
+
+<textarea name="body" data-maxi-editor required></textarea>
+```
+
+**Laravel and Livewire.** `composer require williamug/maxi-editor`, then:
+
+```blade
+<x-maxi-editor wire:model="body" />
+```
+
+**React, Vue and Svelte.** `npm install maxi-editor`, then:
+
+```jsx
+import { MaxiEditor } from 'maxi-editor/react';     // <MaxiEditor value={body} onChange={setBody} />
+import { MaxiEditor } from 'maxi-editor/vue';       // <MaxiEditor v-model="body" />
+import MaxiEditor from 'maxi-editor/svelte/MaxiEditor.svelte';  // <MaxiEditor bind:value={body} />
+```
+
+**Anywhere else.** `MaxiEditor.set('#editor', { toolbar: [...], onChange })`. See [Quick start](#quick-start).
+
+## Why MaxiEditor
+
+- **It behaves like an input.** A textarea-backed editor fires `input` and `change`, follows `textarea.value`, works with `required`, and resets with its form. That's why `wire:model`, Alpine's `x-model` and form libraries need no glue code.
+- **Livewire without workarounds.** No hidden inputs or `wire:ignore`. Server-side changes such as `$this->reset('body')` reach the editor, and pasted images upload through Livewire.
+- **Server rendering.** The components import on the server, so Next.js, Nuxt and SvelteKit need no client-only wrappers.
+- **Safe HTML.** Everything loaded or pasted is sanitized with DOMPurify, and the document schema only allows known elements and safe URLs.
+- **Accessible.** Checked with axe against WCAG 2.1 AA in both themes, and fully keyboard operable.
+- **Typed.** TypeScript types for the editor, every option and event, and the components.
 
 ## Contents
 
@@ -29,8 +73,6 @@
 - [Accessibility](#accessibility)
 - [Upgrading from v2](#upgrading-from-v2)
 - [Development](#development)
-
-**Guides:** [Getting started](docs/GETTING_STARTED.md) · [Forms](docs/FORMS.md) · [Laravel and Livewire](docs/LARAVEL.md) · [React, Vue and Svelte](docs/FRAMEWORKS.md) · [API reference](docs/API.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Accessibility](docs/ACCESSIBILITY.md)
 
 ## A closer look
 
@@ -280,42 +322,23 @@ You can also create the editor yourself, with `MaxiEditor.set('textarea[name="bo
 
 ## Configuration
 
+The options you'll use most. Every option is in the [API reference](docs/API.md#options).
+
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `toolbar` | `string[]` | `['bold', 'italic', 'underline']` | Toolbar items, in order (see below). Related items are grouped automatically; add `'|'` to place separators yourself. |
 | `plugins` | `Plugin[]` | `[]` | Plugins to initialize. |
 | `content` | `string` | element's HTML | Initial HTML. Defaults to the element's content (or the textarea's value). |
 | `height` | `string` | `'200px'` | Height of the editing area, or `'auto'` to grow with the content. |
-| `minHeight` / `maxHeight` | `string` | – | Limits for the editing area (useful with `height: 'auto'`). |
-| `width` | `string` | – | Editor width. |
 | `placeholder` | `string` | `'Start typing...'` | Shown when the editor is empty. |
 | `theme` | `'light' \| 'dark' \| 'auto'` | `'light'` | `'auto'` follows the operating system. |
 | `accentColor` | `string` | `#4f46e5` | Colour for active buttons, focus rings, links and the caret. |
 | `statusBar` | `boolean` | `false` | Show word count, characters and reading time under the editor. |
 | `readOnly` | `boolean` | `false` | Start in read-only mode. |
-| `autofocus` | `boolean` | `false` | Focus the editor on creation. |
-| `spellcheck` | `boolean` | `true` | Browser spell checking. |
-| `ariaLabel` | `string` | `'Rich text editor'` | Accessible name of the editing area. |
-| `fonts` | `{label, value}[]` | 7 common fonts | Choices in `fontSelector`. |
-| `headingLevels` | `number[]` | `[1, 2, 3, 4, 5, 6]` | Heading levels offered in `headingSelector`, the slash menu and Markdown shortcuts. |
-| `bubbleMenu` | `boolean \| string[]` | `true` | Floating toolbar on text selection. Pass item names to choose its buttons (default: bold, italic, underline, strikethrough, code, link, text colour, highlight; unavailable ones are skipped). |
-| `slashCommands` | `boolean` | `true` | The `/` menu and the "Type / for commands" hint. |
-| `markdownShortcuts` | `boolean` | `true` | Markdown-style formatting while typing. |
-| `typography` | `boolean` | `true` | `--` becomes an em dash and `...` an ellipsis. |
-| `imageResize` | `boolean` | `true` | Resize handle and image toolbar (alt text, sizes, remove) on selected images. |
-| `autolink` | `boolean` | `true` | Link URLs as you type them, and link selected text when a URL is pasted over it (`InsertLinkPlugin`). |
-| `sanitize` | `boolean` | `true` | Sanitize HTML passed to `setContent()` and pasted HTML. Only an explicit `false` disables it. |
-| `sanitizerOptions` | `object` | `{}` | Override `allowedTags`, `allowedAttributes`, `allowedStyles` or pass `domPurifyConfig`. |
-| `pasteAsPlainText` | `boolean` | `false` | Strip all formatting from pasted content. |
-| `maxHistorySize` | `number` | `100` | Undo steps to keep (old steps are discarded in batches of 20). |
-| `keyboardShortcuts` | `boolean` | `true` | Enable the built-in keyboard shortcuts. |
-| `customShortcuts` | `object` | `{}` | Extra shortcuts, e.g. `{ 'Mod-Shift-t': 'insertTable' }`. |
-| `colorPalette` | `string[]` | built in | Swatches shown by the colour picker. |
-| `onChange` | `(editor) => void` | – | Called after every content change. Also `onFocus`, `onBlur` and `onSelectionChange`. |
-| `maxImageSize` | `number` | `5242880` | Max image size in bytes (`ImageUploadPlugin`). |
-| `allowedImageTypes` | `string[]` | jpeg, png, gif, webp | Accepted MIME types (`ImageUploadPlugin`). |
-| `maxImageWidth` / `maxImageHeight` | `number` | `800` / `600` | Larger images are scaled down before embedding (`ImageUploadPlugin`). |
+| `bubbleMenu` | `boolean \| string[]` | `true` | Floating toolbar on text selection, optionally with your own buttons. |
+| `slashCommands` / `markdownShortcuts` | `boolean` | `true` | The `/` menu, and Markdown-style formatting while typing. |
 | `uploadImage` | `(file) => Promise<string>` | – | Upload images to your server and return the URL, instead of embedding them as data URLs (`ImageUploadPlugin`). |
+| `onChange` | `(editor) => void` | – | Called after every content change. Also `onFocus`, `onBlur` and `onSelectionChange`. |
 
 ### Toolbar items
 
@@ -347,28 +370,18 @@ Load `TextColorPlugin` and `HighlightPlugin` together to get one picker with Tex
 
 ## API
 
+The methods you'll use most. Every method, command and event is in the [API reference](docs/API.md#methods).
+
 | Method | Description |
 | --- | --- |
 | `MaxiEditor.set(selector, config)` | Creates an editor on the element (or textarea) matching `selector`. |
-| `new MaxiEditor(element, config)` | Creates an editor on a DOM element. |
-| `getContent()` / `getHTML()` | The content as HTML (`''` when empty). |
-| `setContent(html, { addToHistory })` | Replaces the content (sanitized unless `sanitize: false`). Not undoable unless `addToHistory: true`. |
+| `getContent()` / `setContent(html)` | The content as HTML (`''` when empty), or replace it (sanitized). |
 | `getJSON()` / `setJSON(json)` | The document as JSON, for storage or processing. |
-| `getText()` | Plain text, blocks separated by blank lines. |
-| `isEmpty()` | Whether the document is empty. |
-| `getStats()` | `{ characters, charactersWithSpaces, words, paragraphs, sentences, lines, readingTimeMinutes }`. |
-| `on(event, fn)` / `off(event, fn)` | Listen for `change`, `focus`, `blur`, `selectionChange`, `notify`, `clickNode` or `destroy`. `on` returns an unsubscribe function. |
-| `focus()` / `blur()` / `hasFocus()` | Focus management. |
-| `setReadOnly(bool)` / `isReadOnly()` | Toggle editing. |
+| `getText()` / `isEmpty()` / `getStats()` | Plain text, emptiness, and word and character counts. |
+| `on(event, fn)` | Listen for `change`, `focus`, `blur`, `selectionChange` and more. Returns an unsubscribe function. |
+| `focus()` / `setReadOnly(bool)` | Focus and editing. |
 | `setTheme(theme)` / `setAccentColor(color)` | Change the look at runtime. |
-| `toggleFullscreen(on?)` | Enter or leave full screen. |
-| `registerCommand(name, handler)` / `executeCommand(name, value?)` | Add and run commands. |
-| `registerToolbarItem(name, definition)` | Add a toolbar item (see below). |
-| `registerSlashCommand(item)` | Add an entry to the `/` menu (see below). |
-| `addShortcut(key, command)` | Add a keyboard shortcut. |
-| `notify(message, type?)` | Show a short toast (`'info'`, `'success'` or `'error'`). |
-| `announce(message)` | Read a message to screen-reader users without showing anything. |
-| `setHeight(value)` / `setWidth(value)` | Resize the editor. |
+| `registerCommand`, `registerToolbarItem`, `registerSlashCommand`, `addShortcut` | Extend the editor (see [Writing a plugin](#writing-a-plugin)). |
 | `destroy()` | Removes the editor and puts the current HTML back into the original element. |
 
 Properties: `element` (the editable element), `container` (the editor's outer element), `textarea`, `config`, `toolbar`, `history` (`undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`), and for advanced use `view`, `state` and `schema` (ProseMirror). Editors created from `data-maxi-editor` are also on their element, as `element.maxiEditor`.
