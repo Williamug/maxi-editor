@@ -144,12 +144,20 @@ export class MaxiEditor {
       // Progressive enhancement: keep the textarea for form submission
       this.textarea = element;
       initial = element.value;
+      // A page restored from an HTML snapshot (wire:navigate, Turbo, htmx
+      // history) still has a copy of the old editor next to the textarea
+      const stale = element.nextElementSibling;
+      if (stale && stale.classList.contains('maxi-root') && !stale.maxiEditorInstance) stale.remove();
       this.container = document.createElement('div');
       element.insertAdjacentElement('afterend', this.container);
       element.hidden = true;
+      this._bindTextarea(element);
     } else {
       this.textarea = null;
       this.container = element;
+      // Restored from an HTML snapshot: take the content out of the old editor
+      const staleContent = element.classList.contains('maxi-root') && element.querySelector(':scope > .maxi-scroll .maxi-content');
+      if (staleContent) element.innerHTML = staleContent.innerHTML;
       initial = element.innerHTML.trim();
       this._originalHTML = element.innerHTML;
       element.innerHTML = '';
@@ -157,6 +165,7 @@ export class MaxiEditor {
     if (this.config.content !== undefined && this.config.content !== null) initial = this.config.content;
 
     this.container.classList.add('maxi', 'maxi-root');
+    this.container.maxiEditorInstance = this;
     this._applyTheme();
 
     this.contentWrap = document.createElement('div');
@@ -181,6 +190,71 @@ export class MaxiEditor {
     if (this.config.width) this.setWidth(this.config.width);
 
     this._initialContent = initial || '';
+  }
+
+  /**
+   * Keeps the textarea and the editor in step both ways, so anything bound to
+   * the textarea works unchanged: forms, Livewire's wire:model, Alpine's
+   * x-model, or code that sets textarea.value.
+   * - Editing fires 'input' on the textarea, and 'change' when it loses focus
+   *   after an edit; leaving the editor fires 'blur'.
+   * - Setting textarea.value from code updates the editor (without firing
+   *   events back), and so does resetting the form.
+   */
+  _bindTextarea(textarea) {
+    const native = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    Object.defineProperty(textarea, 'value', {
+      configurable: true,
+      enumerable: true,
+      get() { return native.get.call(this); },
+      set: (value) => {
+        native.set.call(textarea, value);
+        if (this._writingTextarea || !this.view || this._destroyed) return;
+        const html = value == null ? '' : String(value);
+        if (html !== this.getContent()) this.setContent(html, { emitChange: false });
+      }
+    });
+
+    this._onFormReset = () => {
+      // The form restores the textarea's default value after this event
+      setTimeout(() => {
+        if (!this._destroyed) this.setContent(native.get.call(textarea), { emitChange: false });
+      });
+    };
+    this._form = textarea.form;
+    if (this._form) this._form.addEventListener('reset', this._onFormReset);
+
+    // The browser can't show its validation message on a hidden textarea (and
+    // would block the form silently), so the editor shows it instead
+    this._onInvalid = (event) => {
+      event.preventDefault();
+      this._setInvalid(true);
+      const form = textarea.form;
+      // Only the first invalid field takes the focus, as the browser would do.
+      // (Reads validity directly: matching ':invalid' can fire 'invalid' again.)
+      const firstInvalid = form && Array.from(form.elements).find(el => el.willValidate && !el.validity.valid);
+      if (!form || firstInvalid === textarea) {
+        this.focus();
+        if (textarea.validationMessage) this.notify(textarea.validationMessage, 'error');
+      }
+    };
+    textarea.addEventListener('invalid', this._onInvalid);
+  }
+
+  _setInvalid(invalid) {
+    if (this._invalid === invalid) return;
+    this._invalid = invalid;
+    this.container.classList.toggle('is-invalid', invalid);
+    if (this.view) {
+      if (invalid) this.view.dom.setAttribute('aria-invalid', 'true');
+      else this.view.dom.removeAttribute('aria-invalid');
+    }
+  }
+
+  /** Writes the editor's content to the textarea without updating the editor */
+  _writeTextarea(html) {
+    this._writingTextarea = true;
+    try { this.textarea.value = html; } finally { this._writingTextarea = false; }
   }
 
   _createView() {
@@ -304,6 +378,14 @@ export class MaxiEditor {
           blur() {
             editor.container.classList.remove('is-focused');
             editor._emit('blur');
+            const textarea = editor.textarea;
+            if (textarea) {
+              if (editor._textareaDirty) {
+                editor._textareaDirty = false;
+                textarea.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+              textarea.dispatchEvent(new FocusEvent('blur'));
+            }
             return false;
           }
         },
@@ -323,7 +405,14 @@ export class MaxiEditor {
     this.view.updateState(state);
 
     if (tr.docChanged) {
-      if (this.textarea) this.textarea.value = this.getContent();
+      if (this.textarea) {
+        this._writeTextarea(this.getContent());
+        if (this._invalid && this.textarea.validity.valid) this._setInvalid(false);
+        if (!tr.getMeta('maxiSilent')) {
+          this._textareaDirty = true;
+          this.textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
       this._renderStatus();
       this._emit('change', { transaction: tr });
     }
@@ -806,11 +895,15 @@ export class MaxiEditor {
     this._listeners.clear();
 
     if (this.textarea) {
+      if (this._form) this._form.removeEventListener('reset', this._onFormReset);
+      this.textarea.removeEventListener('invalid', this._onInvalid);
+      delete this.textarea.value; // back to the native value property
       this.textarea.value = html;
       this.textarea.hidden = false;
       this.container.remove();
     } else {
       const el = this.container;
+      delete el.maxiEditorInstance;
       el.classList.remove('maxi', 'maxi-root', 'is-focused', 'is-fullscreen', 'is-readonly');
       delete el.dataset.maxiTheme;
       el.style.removeProperty('--maxi-accent');

@@ -109,6 +109,9 @@
   border-color: color-mix(in srgb, var(--maxi-accent) 45%, var(--maxi-border));
   box-shadow: 0 0 0 4px var(--maxi-accent-soft), var(--maxi-shadow-sm);
 }
+/* The textarea it replaces failed form validation (e.g. required and empty) */
+.maxi.is-invalid { border-color: var(--maxi-danger); }
+.maxi.is-invalid.is-focused { box-shadow: 0 0 0 4px color-mix(in srgb, var(--maxi-danger) 18%, transparent), var(--maxi-shadow-sm); }
 .maxi.is-fullscreen {
   position: fixed; inset: 0; z-index: 1000;
   width: auto !important; border: 0; border-radius: 0;
