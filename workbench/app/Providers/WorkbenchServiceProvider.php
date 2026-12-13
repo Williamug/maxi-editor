@@ -13,7 +13,7 @@ class WorkbenchServiceProvider extends ServiceProvider
     {
         // Uploaded images are served by this app (routes/web.php) from a
         // same-origin URL, whatever port the tests run on
-        config(['filesystems.disks.public.url' => '/storage']);
+        config(['filesystems.disks.public.url' => '/uploads']);
 
         // Outside App\Livewire, so Livewire 3 needs the names to find them again
         Livewire::component('edit-post', EditPost::class);
