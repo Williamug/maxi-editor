@@ -315,9 +315,9 @@ Without the trait, images are embedded in the HTML as (shrunk) data URLs.
 | Attribute | Description |
 | --- | --- |
 | `preset` | `full` (the default: headings, formatting, colours, lists, links, images and tables) or `minimal` (bold, italic, underline, links and lists). |
-| `toolbar` | Your own list of [toolbar items](../README.md#toolbar-items). The plugins they need are added for you. |
+| `toolbar` | Your own list of [toolbar items](API.md#toolbar-items). The plugins they need are added for you. |
 | `height`, `theme` | Shortcuts for those editor options. |
-| `config` | Any [editor option](../README.md#configuration), as an array. |
+| `config` | Any [editor option](API.md#options), as an array. |
 | `value` | Initial HTML for plain forms. |
 | `uploads` | Force Livewire uploads on or off (by default they're on when the component uses the trait). |
 | `class`, `style` | Applied to the wrapper. Every other attribute goes on the textarea. |
