@@ -6,12 +6,56 @@
 ![GitHub License](https://img.shields.io/github/license/williamug/maxi-editor)
 ![WCAG 2.1 AA](https://img.shields.io/badge/accessibility-WCAG%202.1%20AA-4f46e5)
 
-**A modern rich text editor for the web.** Clean UI, a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, from one script and one stylesheet. Built on [ProseMirror](https://prosemirror.net), so editing behaves the same in every browser and the output is clean, predictable HTML.
+**The rich text editor that works with your stack.** A floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, with clean, safe HTML out. Put it in a plain form, bind it with Livewire's `wire:model`, or use the React, Vue and Svelte components. Built on [ProseMirror](https://prosemirror.net), free and MIT licensed.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/maxi-editor-overview-dark.png">
-  <img src="images/maxi-editor-overview-light.png" alt="MaxiEditor showing a product launch plan with headings, highlighted and coloured text, a link, a task list and a table">
-</picture>
+<p align="center">
+  <img src="images/maxi-editor-demo.gif" width="800" alt="Typing in MaxiEditor: a Markdown heading, bold text from the floating toolbar, a task list and a table inserted from the slash menu">
+</p>
+
+<p align="center">
+  <a href="docs/GETTING_STARTED.md"><strong>Get started</strong></a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/API.md">API reference</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+## Pick your stack
+
+The same editor, options and HTML everywhere: one npm package, one Composer package.
+
+**Plain HTML.** No build step and no JavaScript to write. The textarea stays in step, so the form submits the HTML:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.css">
+<script src="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.js" defer></script>
+
+<textarea name="body" data-maxi-editor required></textarea>
+```
+
+**Laravel and Livewire.** `composer require williamug/maxi-editor`, then:
+
+```blade
+<x-maxi-editor wire:model="body" />
+```
+
+**React, Vue and Svelte.** `npm install maxi-editor`, then:
+
+```jsx
+import { MaxiEditor } from 'maxi-editor/react';     // <MaxiEditor value={body} onChange={setBody} />
+import { MaxiEditor } from 'maxi-editor/vue';       // <MaxiEditor v-model="body" />
+import MaxiEditor from 'maxi-editor/svelte/MaxiEditor.svelte';  // <MaxiEditor bind:value={body} />
+```
+
+**Anywhere else.** `MaxiEditor.set('#editor', { toolbar: [...], onChange })`. See [Quick start](#quick-start).
+
+## Why MaxiEditor
+
+- **It behaves like an input.** A textarea-backed editor fires `input` and `change`, follows `textarea.value`, works with `required`, and resets with its form. That's why `wire:model`, Alpine's `x-model` and form libraries need no glue code.
+- **Livewire without workarounds.** No hidden inputs or `wire:ignore`. Server-side changes such as `$this->reset('body')` reach the editor, and pasted images upload through Livewire.
+- **Server rendering.** The components import on the server, so Next.js, Nuxt and SvelteKit need no client-only wrappers.
+- **Safe HTML.** Everything loaded or pasted is sanitized with DOMPurify, and the document schema only allows known elements and safe URLs.
+- **Accessible.** Checked with axe against WCAG 2.1 AA in both themes, and fully keyboard operable.
+- **Typed.** TypeScript types for the editor, every option and event, and the components.
 
 ## Contents
 
@@ -29,8 +73,6 @@
 - [Accessibility](#accessibility)
 - [Upgrading from v2](#upgrading-from-v2)
 - [Development](#development)
-
-**Guides:** [Getting started](docs/GETTING_STARTED.md) · [Forms](docs/FORMS.md) · [Laravel and Livewire](docs/LARAVEL.md) · [React, Vue and Svelte](docs/FRAMEWORKS.md) · [API reference](docs/API.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Accessibility](docs/ACCESSIBILITY.md)
 
 ## A closer look
 
