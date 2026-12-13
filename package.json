@@ -1,5 +1,5 @@
 {
-  "name": "@williamug/maxi-editor",
+  "name": "maxi-editor",
   "type": "module",
   "version": "3.0.0",
   "description": "MaxiEditor is a free, open source, modern rich text editor built on ProseMirror: a clean, themeable UI with a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, plus a plugin architecture and sanitized, predictable HTML output.",
@@ -27,9 +27,6 @@
     "*.css",
     "./src/umd.js"
   ],
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com/"
-  },
   "scripts": {
     "dev": "webpack serve --config webpack.dev.cjs",
     "build": "webpack --config webpack.prod.cjs",

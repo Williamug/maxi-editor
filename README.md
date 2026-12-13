@@ -1,7 +1,7 @@
 # MaxiEditor
 
-[![npm](https://img.shields.io/npm/v/@williamug/maxi-editor?logo=npm)](https://www.npmjs.com/package/@williamug/maxi-editor)
-[![jsDelivr](https://data.jsdelivr.com/v1/package/gh/Williamug/maxi-editor/badge)](https://www.jsdelivr.com/package/gh/Williamug/maxi-editor)
+[![npm](https://img.shields.io/npm/v/maxi-editor?logo=npm)](https://www.npmjs.com/package/maxi-editor)
+[![jsDelivr](https://data.jsdelivr.com/v1/package/npm/maxi-editor/badge)](https://www.jsdelivr.com/package/npm/maxi-editor)
 [![CI](https://github.com/Williamug/maxi-editor/actions/workflows/ci.yml/badge.svg)](https://github.com/Williamug/maxi-editor/actions/workflows/ci.yml)
 ![GitHub License](https://img.shields.io/github/license/williamug/maxi-editor)
 ![WCAG 2.1 AA](https://img.shields.io/badge/accessibility-WCAG%202.1%20AA-4f46e5)
@@ -115,12 +115,12 @@ Copy this into an HTML file and open it in a browser:
 <!DOCTYPE html>
 <html>
 <head>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Williamug/maxi-editor@v3.0.0/dist/maxi-editor.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.css">
 </head>
 <body>
   <div id="editor"><p>Hello, <strong>world</strong>!</p></div>
 
-  <script src="https://cdn.jsdelivr.net/gh/Williamug/maxi-editor@v3.0.0/dist/maxi-editor.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.js"></script>
   <script>
     const { TextColorPlugin, HighlightPlugin, InsertLinkPlugin, TablePlugin, ImageUploadPlugin } = MaxiEditor;
 
@@ -145,34 +145,25 @@ Copy this into an HTML file and open it in a browser:
 
 ### CDN
 
-The UMD build includes the editor, **all built-in plugins**, DOMPurify and the stylesheet. Use a [release tag](https://github.com/Williamug/maxi-editor/tags) in the URL, such as `v3.0.0`:
+The UMD build includes the editor, **all built-in plugins**, DOMPurify and the stylesheet. jsDelivr serves it straight from npm; `@3` gets the latest 3.x release, or pin an exact version such as `@3.0.0`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Williamug/maxi-editor@v3.0.0/dist/maxi-editor.min.css">
-<script src="https://cdn.jsdelivr.net/gh/Williamug/maxi-editor@v3.0.0/dist/maxi-editor.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.css">
+<script src="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.js"></script>
 ```
 
 Plugins are available as properties of the global `MaxiEditor`, for example `MaxiEditor.TablePlugin`.
 
-### npm (GitHub Packages)
-
-The package is published to GitHub Packages as `@williamug/maxi-editor`. Tell npm where to find the scope by adding this to an `.npmrc` file in your project (GitHub Packages requires a [personal access token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages) with `read:packages`, even for public packages):
-
-```
-@williamug:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-Then install and import:
+### npm
 
 ```bash
-npm install @williamug/maxi-editor
+npm install maxi-editor
 ```
 
 ```js
-import MaxiEditor from '@williamug/maxi-editor';
-import { HighlightPlugin, InsertLinkPlugin } from '@williamug/maxi-editor/plugins';
-import '@williamug/maxi-editor/style.css';
+import MaxiEditor from 'maxi-editor';
+import { HighlightPlugin, InsertLinkPlugin } from 'maxi-editor/plugins';
+import 'maxi-editor/style.css';
 
 const editor = MaxiEditor.set('#editor', {
   toolbar: ['bold', 'italic', 'underline', 'highlight', 'insertLink'],
@@ -407,7 +398,7 @@ Version 3 replaces the editing engine and the UI. The output HTML, DOM structure
 
 ## Bundle size
 
-The browser build (`dist/maxi-editor.min.js`, every plugin included) is about 120 KB gzipped, most of it ProseMirror. With a bundler, importing from `@williamug/maxi-editor` lets you leave out plugins you don't use; `TablePlugin` is the largest.
+The browser build (`dist/maxi-editor.min.js`, every plugin included) is about 120 KB gzipped, most of it ProseMirror. With a bundler, importing from `maxi-editor` lets you leave out plugins you don't use; `TablePlugin` is the largest.
 
 ## Development
 
