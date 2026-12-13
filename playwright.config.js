@@ -4,6 +4,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  // The framework app has its own config (playwright.frameworks.config.js)
+  testIgnore: '**/frameworks/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

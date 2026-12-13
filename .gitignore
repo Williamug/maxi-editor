@@ -10,3 +10,5 @@ coverage
 /vendor
 /composer.lock
 /.phpunit.cache
+/e2e/frameworks/node_modules
+/e2e/frameworks/dist
