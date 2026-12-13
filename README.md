@@ -186,7 +186,7 @@ Override the default styles with your own CSS:
 
 ```bash
 npm install
-npm run dev     # dev server with live reload at http://localhost:8080/examples/
+npm run dev     # dev server with live reload (URL printed on startup, usually http://localhost:8080/examples/)
 npm test        # run the test suite
 npm run build   # build dist/
 ```

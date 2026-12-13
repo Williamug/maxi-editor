@@ -1,7 +1,8 @@
 /**
  * Development server: serves the example pages with live reload.
  *
- *   npm run dev  ->  http://localhost:8080/examples/
+ *   npm run dev  ->  http://localhost:8080/examples/ (next free port if 8080 is busy;
+ *                   the actual URL is printed on startup)
  *
  * The bundle is built in memory and served at /dist/, so example pages
  * reference ../dist/maxi-editor.min.js exactly as they would in production.
@@ -23,7 +24,7 @@ module.exports = {
     devMiddleware: {
       publicPath: '/dist/'
     },
-    port: 8080,
+    port: 'auto', // 8080, or the next free port if it is taken
     open: '/examples/',
     hot: false,
     liveReload: true
