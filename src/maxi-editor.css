@@ -466,6 +466,8 @@ html.maxi-has-fullscreen { overflow: hidden; }
   border: 1px solid rgba(0, 0, 0, .1);
   transition: transform .1s var(--maxi-ease);
 }
+/* Dark swatches (e.g. black) disappear on a dark popover without a lighter outline */
+.maxi-root[data-maxi-theme="dark"] .maxi-swatch { border-color: rgba(255, 255, 255, .22); }
 .maxi-root .maxi-swatch:hover { transform: scale(1.12); }
 .maxi-root .maxi-swatch:focus-visible { outline: 2px solid var(--maxi-accent-fg); outline-offset: 2px; }
 .maxi-root .maxi-swatch.is-none {

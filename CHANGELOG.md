@@ -19,6 +19,7 @@ The editing engine has been replaced and the UI redesigned; see "Breaking change
 - `setContent()` is no longer undoable unless you pass `{ addToHistory: true }`
 - Shortcuts use ProseMirror key names (`Mod-Shift-t`); the v2 form (`Ctrl+Shift+T`) is still accepted
 - Removed: the `Selection` export, `src/commands/`, `core/History.js`, the unused `utils/a11y.js` and `utils/errorHandler.js`, and the `handlePaste` option
+- Published to npm as `maxi-editor` (2.x was only on GitHub Packages as `@williamug/maxi-editor`): `npm install maxi-editor`, or from jsDelivr at `cdn.jsdelivr.net/npm/maxi-editor@3`
 - About 120 KB gzipped for the full browser build (was about 22 KB)
 
 ### Added
@@ -48,7 +49,7 @@ The editing engine has been replaced and the UI redesigned; see "Breaking change
 - `escapeHTML`, `isSafeURL` and `schema` are exported
 - `sanitizerOptions` config is now applied (it was documented but ignored)
 - `examples/` playground and `npm run dev` server with live reload
-- Package `exports` map: `@williamug/maxi-editor`, `@williamug/maxi-editor/plugins`, `@williamug/maxi-editor/style.css`
+- Package `exports` map: `maxi-editor`, `maxi-editor/plugins`, `maxi-editor/style.css`
 
 ### Security
 - DOMPurify is now actually bundled. The browser build previously left `require('dompurify')` unresolved and silently fell back to the built-in sanitizer
