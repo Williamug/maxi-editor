@@ -140,18 +140,18 @@
       document.body.appendChild(container);
 
       const editor = MaxiEditor.set('#temp-editor-2', {
-        toolbar: ['bold'],
+        toolbar: ['bold', 'headingSelector'],
         height: '100px'
       });
-
-      // Check that element has listeners
-      const hasListeners = container.contentEditable === 'true';
+      // Open a popover so destroy() has something to clean up
+      editor.toolbar.getButton('headingSelector').click();
+      const floatsBefore = document.querySelectorAll('.maxi-float').length;
 
       editor.destroy();
 
-      // Check that contentEditable is removed
-      const cleanedUp = container.contentEditable === 'false';
-      const classRemoved = !container.classList.contains('maxi-editor');
+      const cleanedUp = !container.querySelector('[contenteditable]') && editor.element === null &&
+        document.querySelectorAll('.maxi-float').length === 0 && floatsBefore > 0;
+      const classRemoved = !container.classList.contains('maxi');
 
       document.body.removeChild(container);
 
@@ -159,8 +159,7 @@
         resultDiv.innerHTML = `
           <div class="stats">
             <div class="success">✓ Test Passed</div>
-            <div>Event listeners properly cleaned up</div>
-            <div>contentEditable: ${container.contentEditable}</div>
+            <div>Editable area, popovers (${floatsBefore}) and listeners removed</div>
             <div>Class removed: ${classRemoved}</div>
           </div>
         `;
@@ -189,12 +188,12 @@
 
       // Add many entries
       for (let i = 0; i < 50; i++) {
-        editor.setContent(`<p>Content ${i}</p>`);
-        editor.history.save();
+        editor.setContent(`<p>Content ${i}</p>`, { addToHistory: true });
       }
 
-      const historySize = editor.history.stack.length;
-      const withinLimit = historySize <= maxSize;
+      const historySize = editor.history.depth();
+      // ProseMirror trims history in batches: it may run up to 20 events over the limit
+      const withinLimit = historySize <= maxSize + 20;
 
       editor.destroy();
       document.body.removeChild(container);
@@ -204,7 +203,7 @@
           <div class="stats">
             <div class="success">✓ Test Passed</div>
             <div>History size: ${historySize} (limit: ${maxSize})</div>
-            <div>Added 50 entries, kept only ${historySize}</div>
+            <div>Added 50 entries, kept ${historySize} (trimmed in batches of 20)</div>
           </div>
         `;
       } else {

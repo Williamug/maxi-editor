@@ -1,18 +1,21 @@
-# MaxiEditor v2
+# MaxiEditor
 
 ![GitHub code size in bytes](https://img.shields.io/github/languages/code-size/williamug/maxi-editor)
 [![made-with-javascript](https://img.shields.io/badge/Made%20with-JavaScript-1f425f.svg)](https://www.javascript.com)
 ![GitHub License](https://img.shields.io/github/license/williamug/maxi-editor)
 
-MaxiEditor is a lightweight, modular and customizable rich text editor for the web, with a plugin architecture and built-in XSS protection.
+MaxiEditor is a modern, customizable rich text editor for the web. It is built on [ProseMirror](https://prosemirror.net), so editing behaves the same in every browser and the output is clean, predictable HTML.
 
 ## Features
 
-- **Plugin architecture** – add only the features you need.
-- **Security** – content is sanitized with [DOMPurify](https://github.com/cure53/DOMPurify) (bundled) on `setContent()` and paste.
-- **Keyboard shortcuts** – see [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md).
-- **Accessible toolbar** – ARIA roles and arrow-key navigation.
-- **Content statistics** – word, character and reading-time counts via `getStats()`.
+- **Modern UI** – grouped toolbar with icons, dropdowns and tooltips; light, dark and system themes; your own accent colour.
+- **Responsive toolbar** – items that don't fit move into a "More" menu.
+- **Inline popovers** – links, colours and tables are edited in place, not in browser prompts.
+- **Rich content** – headings, quotes, code blocks, lists with nesting, tables with resizable columns, images with paste and drag-and-drop.
+- **Plugin architecture** – add only the features you need, or write your own.
+- **Security** – everything loaded or pasted is sanitized with [DOMPurify](https://github.com/cure53/DOMPurify) (bundled), and the document schema only allows known elements and safe URLs.
+- **Accessible** – ARIA roles, one tab stop for the toolbar with arrow-key navigation, keyboard-operable menus, and Tab never traps focus. See [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md).
+- **Developer friendly** – `onChange` events, HTML or JSON output, read-only mode, textarea enhancement for plain forms.
 
 ## Installation
 
@@ -69,21 +72,19 @@ const editor = MaxiEditor.set('#editor', {
 
 Toolbar icons use [Bootstrap Icons](https://icons.getbootstrap.com/), which the editor loads from jsDelivr automatically.
 
+
 ## Using the editor in a form
 
+Point the editor at a `<textarea>` and it will enhance it: the textarea is hidden and kept up to date, so the form submits the HTML with no extra code.
+
 ```html
-<form id="post-form">
-  <textarea id="body" name="body" hidden></textarea>
-  <div id="editor"></div>
+<form method="post">
+  <textarea name="body"><p>Initial content</p></textarea>
   <button type="submit">Save</button>
 </form>
 
 <script>
-  const editor = MaxiEditor.set('#editor', { toolbar: ['bold', 'italic', 'insertLink'] });
-
-  document.getElementById('post-form').addEventListener('submit', () => {
-    document.getElementById('body').value = editor.getContent();
-  });
+  MaxiEditor.set('textarea[name="body"]', { toolbar: ['bold', 'italic', 'insertLink'], plugins: [MaxiEditor.InsertLinkPlugin] });
 </script>
 ```
 
@@ -93,94 +94,147 @@ Toolbar icons use [Bootstrap Icons](https://icons.getbootstrap.com/), which the 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `toolbar` | `string[]` | `['bold', 'italic', 'underline']` | Toolbar items, in order (see below). |
+| `toolbar` | `string[]` | `['bold', 'italic', 'underline']` | Toolbar items, in order (see below). Related items are grouped automatically; add `'|'` to place separators yourself. |
 | `plugins` | `Plugin[]` | `[]` | Plugins to initialize. |
-| `height` | `string` | `'200px'` | Editor height. |
-| `width` | `string` | `'auto'` | Editor width. |
-| `placeholder` | `string` | `'Start typing...'` | Text shown when the editor is empty. |
+| `content` | `string` | element's HTML | Initial HTML. Defaults to the element's content (or the textarea's value). |
+| `height` | `string` | `'200px'` | Height of the editing area, or `'auto'` to grow with the content. |
+| `minHeight` / `maxHeight` | `string` | – | Limits for the editing area (useful with `height: 'auto'`). |
+| `width` | `string` | – | Editor width. |
+| `placeholder` | `string` | `'Start typing...'` | Shown when the editor is empty. |
+| `theme` | `'light' \| 'dark' \| 'auto'` | `'light'` | `'auto'` follows the operating system. |
+| `accentColor` | `string` | `#4f46e5` | Colour for active buttons, focus rings, links and the caret. |
+| `statusBar` | `boolean` | `false` | Show word count, characters and reading time under the editor. |
+| `readOnly` | `boolean` | `false` | Start in read-only mode. |
+| `autofocus` | `boolean` | `false` | Focus the editor on creation. |
+| `spellcheck` | `boolean` | `true` | Browser spell checking. |
+| `ariaLabel` | `string` | `'Rich text editor'` | Accessible name of the editing area. |
+| `fonts` | `{label, value}[]` | 7 common fonts | Choices in `fontSelector`. |
+| `headingLevels` | `number[]` | `[1, 2, 3, 4, 5, 6]` | Heading levels offered in `headingSelector`. |
 | `sanitize` | `boolean` | `true` | Sanitize HTML passed to `setContent()` and pasted HTML. Only an explicit `false` disables it. |
 | `sanitizerOptions` | `object` | `{}` | Override `allowedTags`, `allowedAttributes`, `allowedStyles` or pass `domPurifyConfig`. |
 | `pasteAsPlainText` | `boolean` | `false` | Strip all formatting from pasted content. |
-| `handlePaste` | `boolean` | `true` | Set to `false` to use the browser's native paste. |
-| `maxHistorySize` | `number` | `100` | Undo/redo stack limit. |
-| `keyboardShortcuts` | `boolean` | `true` | Enable built-in keyboard shortcuts. |
-| `customShortcuts` | `object` | `{}` | Extra shortcuts, e.g. `{ 'Ctrl+Shift+T': 'insertTable' }`. |
-| `colorPalette` | `string[]` | 20 colours | Swatches shown by the colour pickers. |
-| `maxImageSize` | `number` | `5242880` | Max upload size in bytes (`ImageUploadPlugin`). |
+| `maxHistorySize` | `number` | `100` | Undo steps to keep (old steps are discarded in batches of 20). |
+| `keyboardShortcuts` | `boolean` | `true` | Enable the built-in keyboard shortcuts. |
+| `customShortcuts` | `object` | `{}` | Extra shortcuts, e.g. `{ 'Mod-Shift-t': 'insertTable' }`. |
+| `colorPalette` | `string[]` | built in | Swatches shown by the colour picker. |
+| `onChange` | `(editor) => void` | – | Called after every content change. Also `onFocus`, `onBlur` and `onSelectionChange`. |
+| `maxImageSize` | `number` | `5242880` | Max image size in bytes (`ImageUploadPlugin`). |
 | `allowedImageTypes` | `string[]` | jpeg, png, gif, webp | Accepted MIME types (`ImageUploadPlugin`). |
-| `maxImageWidth` / `maxImageHeight` | `number` | `800` / `600` | Images larger than this are resized (`ImageUploadPlugin`). |
+| `maxImageWidth` / `maxImageHeight` | `number` | `800` / `600` | Larger images are scaled down before embedding (`ImageUploadPlugin`). |
+| `uploadImage` | `(file) => Promise<string>` | – | Upload images to your server and return the URL, instead of embedding them as data URLs (`ImageUploadPlugin`). |
 
 ### Toolbar items
 
-Built in: `headingSelector`, `fontSelector`, `bold`, `italic`, `underline`, `strikethrough`, `justifyLeft`, `justifyCenter`, `justifyRight`, `insertUnorderedList`, `insertOrderedList`, `indent`, `outdent`, `undo`, `redo`.
+Built in:
+
+| Group | Items |
+| --- | --- |
+| History | `undo`, `redo` |
+| Block | `headingSelector` (text style dropdown), `fontSelector` |
+| Text | `bold`, `italic`, `underline`, `strikethrough`, `code`, `clearFormatting` |
+| Alignment | `align` (dropdown), or `justifyLeft`, `justifyCenter`, `justifyRight`, `justifyFull` |
+| Lists | `insertUnorderedList`, `insertOrderedList`, `outdent`, `indent` |
+| Blocks | `blockquote`, `codeBlock`, `horizontalRule` |
+| View | `fullscreen` |
 
 Provided by plugins:
 
 | Toolbar item | Plugin |
 | --- | --- |
-| `highlight` | `HighlightPlugin` |
 | `textColor` | `TextColorPlugin` |
-| `backgroundColor` | `BackgroundColorPlugin` |
-| `insertLink` | `InsertLinkPlugin` |
-| `removeLink` | `RemoveLinkPlugin` |
+| `highlight` | `HighlightPlugin` |
+| `backgroundColor` | `BackgroundColorPlugin` (same as highlight; kept for v2 configs) |
+| `insertLink` (or `link`) | `InsertLinkPlugin` |
+| `removeLink` (or `unlink`) | `RemoveLinkPlugin` |
 | `insertTable` (or `table`) | `TablePlugin` |
 | `insertImage` (or `image`) | `ImageUploadPlugin` |
 
-`StrikeThroughPlugin` is kept for backwards compatibility; `strikethrough` is now built in.
+Load `TextColorPlugin` and `HighlightPlugin` together to get one picker with Text and Highlight tabs. `StrikeThroughPlugin` does nothing now that `strikethrough` is built in; it is kept so v2 configurations keep working.
 
 ## API
 
 | Method | Description |
 | --- | --- |
-| `MaxiEditor.set(selector, config)` | Creates an editor on the element matching `selector`. |
+| `MaxiEditor.set(selector, config)` | Creates an editor on the element (or textarea) matching `selector`. |
 | `new MaxiEditor(element, config)` | Creates an editor on a DOM element. |
-| `getContent()` | Returns the editor HTML. |
-| `setContent(html)` | Replaces the content (sanitized unless `sanitize: false`). |
-| `getStats()` | Returns `{ characters, charactersWithSpaces, words, paragraphs, sentences, lines, readingTimeMinutes }`. |
-| `registerCommand(name, handler)` | Registers a command. |
-| `executeCommand(name, value?)` | Runs a registered command. |
-| `setHeight(value)` / `setWidth(value)` | Resizes the editor. |
-| `destroy()` | Removes the toolbar and all event listeners. |
+| `getContent()` / `getHTML()` | The content as HTML (`''` when empty). |
+| `setContent(html, { addToHistory })` | Replaces the content (sanitized unless `sanitize: false`). Not undoable unless `addToHistory: true`. |
+| `getJSON()` / `setJSON(json)` | The document as JSON, for storage or processing. |
+| `getText()` | Plain text, blocks separated by blank lines. |
+| `isEmpty()` | Whether the document is empty. |
+| `getStats()` | `{ characters, charactersWithSpaces, words, paragraphs, sentences, lines, readingTimeMinutes }`. |
+| `on(event, fn)` / `off(event, fn)` | Listen for `change`, `focus`, `blur`, `selectionChange` or `destroy`. `on` returns an unsubscribe function. |
+| `focus()` / `blur()` / `hasFocus()` | Focus management. |
+| `setReadOnly(bool)` / `isReadOnly()` | Toggle editing. |
+| `setTheme(theme)` / `setAccentColor(color)` | Change the look at runtime. |
+| `toggleFullscreen(on?)` | Enter or leave full screen. |
+| `registerCommand(name, handler)` / `executeCommand(name, value?)` | Add and run commands. |
+| `registerToolbarItem(name, definition)` | Add a toolbar item (see below). |
+| `addShortcut(key, command)` | Add a keyboard shortcut. |
+| `notify(message, type?)` | Show a short toast (`'info'`, `'success'` or `'error'`). |
+| `setHeight(value)` / `setWidth(value)` | Resize the editor. |
+| `destroy()` | Removes the editor and puts the current HTML back into the original element. |
 
-Properties: `element` (the editable element), `config`, `toolbar`, `history`, `commandRegistry`.
-
-To react to edits, listen for the native `input` event:
+Properties: `element` (the editable element), `container` (the editor's outer element), `config`, `toolbar`, `history` (`undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`), and for advanced use `view`, `state` and `schema` (ProseMirror).
 
 ```js
-editor.element.addEventListener('input', () => {
-  console.log(editor.getContent());
+const editor = MaxiEditor.set('#editor', {
+  onChange: (editor) => localStorage.setItem('draft', editor.getContent())
 });
 ```
 
 ## Writing a plugin
 
-A plugin is any object with a static `init(editor)` method:
+A plugin is any object with a static `init(editor)` method. It can register commands, toolbar items, shortcuts and ProseMirror plugins:
 
 ```js
-class ClearFormattingPlugin {
+class TimestampPlugin {
   static init(editor) {
-    editor.registerCommand('clearFormatting', () => {
-      document.execCommand('removeFormat');
+    editor.registerCommand('insertTimestamp', () => {
+      return editor.run((state, dispatch) => {
+        if (dispatch) dispatch(state.tr.insertText(new Date().toLocaleString()));
+        return true;
+      });
     });
+
+    editor.registerToolbarItem('insertTimestamp', {
+      label: 'Insert date and time',
+      icon: 'plus',               // one of the built-in icons, or omit for a text button
+      group: 'insert',
+      command: 'insertTimestamp',
+      shortcut: 'Mod-Shift-d'
+    });
+    editor.addShortcut('Mod-Shift-d', 'insertTimestamp');
   }
 }
 
 MaxiEditor.set('#editor', {
-  toolbar: ['bold', 'clearFormatting'],
-  plugins: [ClearFormattingPlugin]
+  toolbar: ['bold', 'insertTimestamp'],
+  plugins: [TimestampPlugin]
 });
 ```
 
-If you insert HTML that contains user-provided values, escape them with `escapeHTML` (exported from the package and available as `MaxiEditor.escapeHTML`).
+Toolbar item definitions can also provide `isActive(editor)`, `isEnabled(editor)`, a `menu(editor)` that returns dropdown items, or a custom `run(editor, button)`. See `src/ui/toolbarItems.js` for the built-in ones.
 
 ## Styling
 
-Override the default styles with your own CSS:
+The editor's styles are scoped to `.maxi-root`, so they don't affect the rest of your page. Customise them with CSS custom properties:
 
 ```css
-.maxi-editor { border-radius: 8px; }
-.maxi-toolbar { background: #f4f4f4; }
+.maxi-root {
+  --maxi-accent: #0ea5e9;
+  --maxi-radius-lg: 6px;
+  --maxi-font: "Inter", system-ui, sans-serif;
+  --maxi-font-size: 17px;
+  --maxi-content-padding: 24px 32px;
+}
 ```
+
+See the top of `src/maxi-editor.css` for the full list, including the dark-theme colours.
+
+## Bundle size
+
+The browser build (`dist/maxi-editor.min.js`, every plugin included) is about 110 KB gzipped, most of it ProseMirror. With a bundler, importing from `@williamug/maxi-editor` lets you leave out plugins you don't use; `TablePlugin` is the largest.
 
 ## Development
 
@@ -191,7 +245,7 @@ npm test        # run the test suite
 npm run build   # build dist/
 ```
 
-The `examples/` folder has a playground with every plugin enabled, built-in XSS checks, and a memory/performance test page.
+The `examples/` folder has a playground with every plugin enabled, theme and read-only switches, live HTML/JSON output and built-in XSS checks, plus a memory/performance test page.
 
 `dist/` is committed so the jsDelivr GitHub CDN can serve it. Run `npm run build` and commit the result when you change `src/`; CI fails if `dist/` is out of date.
 

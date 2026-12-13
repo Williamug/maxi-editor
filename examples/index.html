@@ -102,6 +102,10 @@
       border-radius: 4px;
       background: #f6f8fa;
     }
+    h2 .seg { float: right; display: inline-flex; gap: 4px; }
+    .seg .ctl { padding: 2px 8px; font-size: 12px; }
+    .seg .ctl[aria-pressed="true"] { background: #24292f; color: #fff; border-color: #24292f; }
+    #output { max-height: 360px; overflow: auto; }
   </style>
 </head>
 <body>
@@ -121,13 +125,19 @@
         <div id="editor"></div>
         <p class="hint">
           Try: select text and press <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd>, <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> for a link,
-          the colour and table buttons, or paste content from another page.
+          <kbd>Tab</kbd> in a list or table, the colour and table buttons, drag an image in,
+          or narrow the window to see items move into the <strong>⋯</strong> menu.
         </p>
       </div>
 
       <div class="panel">
-        <h2>Output HTML</h2>
-        <pre id="output">Click "Get HTML" to see the editor output.</pre>
+        <h2>Output
+          <span class="seg" role="group" aria-label="Output format">
+            <button type="button" class="ctl" data-format="html" aria-pressed="true">HTML</button>
+            <button type="button" class="ctl" data-format="json" aria-pressed="false">JSON</button>
+          </span>
+        </h2>
+        <pre id="output">(updates as you type)</pre>
       </div>
     </section>
 
@@ -135,7 +145,6 @@
       <div class="panel">
         <h2>Actions</h2>
         <div class="row">
-          <button class="ctl primary" id="btn-get">Get HTML</button>
           <button class="ctl" id="btn-sample">Load sample</button>
           <button class="ctl" id="btn-clear">Clear</button>
           <button class="ctl" id="btn-recreate">Destroy &amp; recreate</button>
@@ -143,6 +152,18 @@
         <div class="row" style="margin-top:10px">
           <label class="toggle"><input type="checkbox" id="opt-sanitize" checked> Sanitize</label>
           <label class="toggle"><input type="checkbox" id="opt-plain-paste"> Paste as plain text</label>
+          <label class="toggle"><input type="checkbox" id="opt-readonly"> Read-only</label>
+          <label class="toggle"><input type="checkbox" id="opt-status" checked> Status bar</label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="toggle">Theme
+            <select id="opt-theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="auto">System</option>
+            </select>
+          </label>
+          <label class="toggle">Accent <input type="color" id="opt-accent" value="#4f46e5"></label>
         </div>
       </div>
 
@@ -172,41 +193,55 @@
     const SAMPLE = `
       <h1>Welcome to MaxiEditor</h1>
       <p>This is a <strong>playground</strong> for testing the editor in a real browser.
-         It has <em>italic</em>, <u>underline</u> and <s>strikethrough</s> text,
-         plus a <a href="https://github.com/Williamug/maxi-editor">link</a>.</p>
-      <h2>A list</h2>
-      <ul><li>First item</li><li>Second item</li><li>Third item</li></ul>
-      <p style="text-align: center;">Centered paragraph.</p>
+         It has <em>italic</em>, <u>underline</u>, <s>strikethrough</s>, <code>inline code</code>,
+         <span style="color: #dc2626">coloured</span> and <mark style="background-color: #fef08a">highlighted</mark> text,
+         plus a <a href="https://github.com/Williamug/maxi-editor">link</a> — put the cursor in it.</p>
+      <h2>Lists</h2>
+      <ul><li><p>First item</p></li><li><p>Second item</p><ul><li><p>Nested with Tab</p></li></ul></li></ul>
+      <ol><li><p>One</p></li><li><p>Two</p></li></ol>
+      <blockquote><p>A quote. Choose “Normal text” in the style menu to turn it back.</p></blockquote>
+      <pre><code>const editor = MaxiEditor.set('#editor', { theme: 'auto' });</code></pre>
+      <h2>A table</h2>
+      <table><tr><th>Feature</th><th>Status</th></tr><tr><td>ProseMirror engine</td><td>Phase 2</td></tr><tr><td>Slash commands</td><td>Phase 3</td></tr></table>
+      <p style="text-align: center">Centered paragraph.</p>
+      <hr>
+      <p>The end.</p>
     `;
 
     let editor = null;
+    let format = 'html';
 
     function createEditor(content) {
       editor = MaxiEditor.set('#editor', {
         toolbar: [
+          'undo', 'redo',
           'headingSelector', 'fontSelector',
-          'bold', 'italic', 'underline', 'strikethrough',
-          'textColor', 'backgroundColor', 'highlight',
-          'justifyLeft', 'justifyCenter', 'justifyRight',
-          'insertUnorderedList', 'insertOrderedList', 'indent', 'outdent',
-          'insertLink', 'removeLink', 'insertImage', 'insertTable',
-          'undo', 'redo'
+          'bold', 'italic', 'underline', 'strikethrough', 'code',
+          'textColor', 'highlight',
+          'align',
+          'insertUnorderedList', 'insertOrderedList', 'outdent', 'indent',
+          'insertLink', 'removeLink', 'insertImage', 'insertTable', 'blockquote', 'codeBlock', 'horizontalRule',
+          'clearFormatting', 'fullscreen'
         ],
         plugins: [
           HighlightPlugin, InsertLinkPlugin, RemoveLinkPlugin, StrikeThroughPlugin,
           TablePlugin, TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin
         ],
-        height: '360px',
+        content,
+        height: '420px',
         placeholder: 'Start writing something great…',
+        theme: document.getElementById('opt-theme').value,
+        accentColor: document.getElementById('opt-accent').value,
+        statusBar: document.getElementById('opt-status').checked,
+        readOnly: document.getElementById('opt-readonly').checked,
         sanitize: document.getElementById('opt-sanitize').checked,
-        pasteAsPlainText: document.getElementById('opt-plain-paste').checked
+        pasteAsPlainText: document.getElementById('opt-plain-paste').checked,
+        onChange: render
       });
-      editor.element.addEventListener('input', renderStats);
-      if (content !== undefined) editor.setContent(content);
-      renderStats();
+      render();
     }
 
-    function renderStats() {
+    function render() {
       const stats = editor.getStats();
       const labels = {
         characters: 'Characters', charactersWithSpaces: 'With spaces', words: 'Words',
@@ -214,6 +249,9 @@
       };
       document.getElementById('stats').innerHTML = Object.entries(labels)
         .map(([key, label]) => `<dt>${label}</dt><dd>${stats[key]}</dd>`).join('');
+      document.getElementById('output').textContent = format === 'json'
+        ? JSON.stringify(editor.getJSON(), null, 2)
+        : (editor.getContent() || '(empty)');
     }
 
     function recreate() {
@@ -222,20 +260,24 @@
       createEditor(content);
     }
 
-    document.getElementById('btn-get').addEventListener('click', () => {
-      document.getElementById('output').textContent = editor.getContent() || '(empty)';
+    document.querySelectorAll('[data-format]').forEach(button => {
+      button.addEventListener('click', () => {
+        format = button.dataset.format;
+        document.querySelectorAll('[data-format]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+        render();
+      });
     });
-    document.getElementById('btn-sample').addEventListener('click', () => {
-      editor.setContent(SAMPLE);
-      renderStats();
-    });
-    document.getElementById('btn-clear').addEventListener('click', () => {
-      editor.setContent('');
-      renderStats();
-    });
+    document.getElementById('btn-sample').addEventListener('click', () => editor.setContent(SAMPLE));
+    document.getElementById('btn-clear').addEventListener('click', () => editor.setContent(''));
     document.getElementById('btn-recreate').addEventListener('click', recreate);
     document.getElementById('opt-sanitize').addEventListener('change', recreate);
     document.getElementById('opt-plain-paste').addEventListener('change', recreate);
+    document.getElementById('opt-status').addEventListener('change', recreate);
+    document.getElementById('opt-readonly').addEventListener('change', (e) => editor.setReadOnly(e.target.checked));
+    document.getElementById('opt-theme').addEventListener('change', (e) => {
+      editor.setTheme(e.target.value);
+    });
+    document.getElementById('opt-accent').addEventListener('input', (e) => editor.setAccentColor(e.target.value));
 
     // --- Security checks -------------------------------------------------
     const PAYLOADS = [
@@ -278,7 +320,6 @@
       const engine = Sanitizer.isDOMPurifyAvailable() ? 'DOMPurify' : 'built-in fallback';
       results.push(`<li>Sanitizer engine: <strong>${engine}</strong>${editor.config.sanitize ? '' : ' <span class="fail">(sanitize is OFF)</span>'}</li>`);
       document.getElementById('xss-results').innerHTML = results.join('');
-      renderStats();
     });
 
     createEditor(SAMPLE);

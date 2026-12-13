@@ -7,19 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Planned as **3.0.0**: the editing engine has been replaced, see "Breaking changes".
+
+### Breaking changes
+- The editor now runs on [ProseMirror](https://prosemirror.net) instead of `document.execCommand`. Content is held in a document model, so the output HTML is normalized: list items contain paragraphs (`<li><p>…</p></li>`), `<b>`/`<i>`/`<strike>`/`<font color>` become `<strong>`/`<em>`/`<s>`/`<span style="color">`, and markup the editor doesn't support is dropped
+- The element passed to `MaxiEditor.set()` becomes the editor's outer container (`editor.container`); `editor.element` is now the editable element inside it. The `maxi-editor` class is replaced by `maxi`
+- New stylesheet: all classes are prefixed and scoped to `.maxi-root`, and the editor no longer styles every `button` and `select` on the page. Custom CSS written for v2 will need updating; prefer the `--maxi-*` custom properties
+- `editor.history` is now a small facade (`undo`, `redo`, `canUndo`, `canRedo`, `clear`, `depth`); `history.save()` and `history.stack` are gone
+- `setContent()` is no longer undoable unless you pass `{ addToHistory: true }`
+- Shortcuts use ProseMirror key names (`Mod-Shift-t`); the v2 form (`Ctrl+Shift+T`) is still accepted
+- Removed: the `Selection` export, `src/commands/`, `core/History.js` and the `handlePaste` option
+- About 110 KB gzipped for the full browser build (was about 22 KB)
+
+### Added
+- Redesigned UI: icon toolbar with automatic groups, dropdowns for text style, font and alignment, tooltips with shortcuts, and items that don't fit move into a "More" menu
+- Light, dark and system themes (`theme`), `accentColor`, `setTheme()`, `setAccentColor()`
+- Inline link editor (`Mod+K`) with URL validation and a preview with open, edit and remove actions
+- Colour picker popover with Text and Highlight tabs, recent colours and a custom colour
+- Tables: size grid, header row, row/column/merge/delete actions, resizable columns and Tab between cells
+- Images: paste and drag-and-drop, toasts instead of `alert()`, optional `uploadImage(file)` hook
+- New toolbar items: `code`, `blockquote`, `codeBlock`, `horizontalRule`, `clearFormatting`, `align`, `justifyFull`, `fullscreen`
+- `onChange`, `onFocus`, `onBlur`, `onSelectionChange` options and `on()`/`off()` events
+- `getJSON()`, `setJSON()`, `getText()`, `isEmpty()`, `focus()`, `blur()`, `hasFocus()`, `notify()`
+- `readOnly`, `setReadOnly()`, `statusBar`, `autofocus`, `spellcheck`, `content`, `minHeight`, `maxHeight`, `fonts`, `headingLevels` options
+- `registerToolbarItem()`, `addShortcut()` and `addProseMirrorPlugin()` for plugins
+- Enhancing a `<textarea>` keeps its value in sync for plain form posts
+- Neighbouring lists of the same type are merged; Tab nests list items and never traps focus outside lists and tables
+- Accessible dialogs (`role="dialog"`, focus trap, focus return) and keyboard-operable menus
+- The CDN/UMD build now includes every plugin, available as `MaxiEditor.HighlightPlugin` and so on
+- `escapeHTML`, `isSafeURL` and `schema` are exported
+- `sanitizerOptions` config is now applied (it was documented but ignored)
+- `examples/` playground and `npm run dev` server with live reload
+- Package `exports` map: `@williamug/maxi-editor`, `@williamug/maxi-editor/plugins`, `@williamug/maxi-editor/style.css`
+
 ### Security
 - DOMPurify is now actually bundled. The browser build previously left `require('dompurify')` unresolved and silently fell back to the built-in sanitizer
 - Upgraded DOMPurify to 3.5.1 (fixes several published advisories)
 - Fixed a sanitizer bypass where `java&#x09;script:` URLs were kept by the fallback sanitizer
 - Escaped user-controlled values inserted into HTML by `Modal`, `InsertLinkPlugin` and `ImageUploadPlugin`
 - `sanitize: undefined` no longer disables sanitization
-
-### Added
-- The CDN/UMD build now includes every plugin, available as `MaxiEditor.HighlightPlugin` and so on
-- `escapeHTML` and `isSafeURL` utilities are exported
-- `sanitizerOptions` config is now applied (it was documented but ignored)
-- `examples/` playground and `npm run dev` server with live reload
-- Package `exports` map: `@williamug/maxi-editor`, `@williamug/maxi-editor/plugins`, `@williamug/maxi-editor/style.css`
 
 ### Fixed
 - `package.json` `main` pointed to a file that did not exist
