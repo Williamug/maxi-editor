@@ -1,0 +1,12 @@
+# MaxiEditor documentation
+
+| Guide | What's in it |
+| --- | --- |
+| [Getting started](GETTING_STARTED.md) | Install, create an editor, save and show content, choose the toolbar. Five minutes. |
+| [Forms](FORMS.md) | Forms with no JavaScript, validation, editors added later, Alpine.js, uploading images to your server, cleaning HTML on the server. |
+| [Laravel and Livewire](LARAVEL.md) | The `williamug/maxi-editor` Composer package: a step-by-step tutorial, `wire:model`, image uploads, Blade forms, displaying content, troubleshooting. |
+| [API reference](API.md) | Every option, toolbar item, method, command, event and CSS variable, plugins, and TypeScript. |
+| [Keyboard shortcuts](KEYBOARD_SHORTCUTS.md) | Shortcuts, Markdown shortcuts and the `/` menu. |
+| [Accessibility](ACCESSIBILITY.md) | What the editor does for keyboard and screen-reader users, and what to check when you customise it. |
+
+Runnable examples are in [`examples/`](../examples): run `npm run dev` and open `/examples/`. [`examples/forms.html`](../examples/forms.html) shows forms without JavaScript.

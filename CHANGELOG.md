@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A textarea-backed editor now behaves like an ordinary input: typing fires `input` on the textarea, leaving it fires `change` and `blur`, and setting `textarea.value` (as Livewire, Alpine or any code does) updates the editor. Resetting the form restores the editor too
 - TypeScript types
 - Image upload errors can carry a message for the user (`error.userMessage`), such as a server validation message
+- Saved task lists show read-only checkboxes when displayed outside the editor inside `class="maxi-root maxi-content"`
+- Short toolbar names (`link`, `table`, `image`…) in `data-maxi-editor` bring their plugins too, and are in the TypeScript types
+- Guides: [Getting started](docs/GETTING_STARTED.md), [Forms](docs/FORMS.md), an [API reference](docs/API.md), and a step-by-step tutorial, troubleshooting and a tested HTML Purifier configuration in the [Laravel guide](docs/LARAVEL.md). New example page: `examples/forms.html`
 
 ### Fixed
 - A required textarea-backed editor that was empty blocked form submission silently (the browser can't show its message on a hidden field). The editor is now highlighted, focused and marked `aria-invalid`, and the browser's message is shown

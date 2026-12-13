@@ -29,6 +29,8 @@
 - [Upgrading from v2](#upgrading-from-v2)
 - [Development](#development)
 
+**Guides:** [Getting started](docs/GETTING_STARTED.md) · [Forms](docs/FORMS.md) · [Laravel and Livewire](docs/LARAVEL.md) · [API reference](docs/API.md) · [Keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md) · [Accessibility](docs/ACCESSIBILITY.md)
+
 ## A closer look
 
 <table>
@@ -331,7 +333,7 @@ Load `TextColorPlugin` and `HighlightPlugin` together to get one picker with Tex
 | `getText()` | Plain text, blocks separated by blank lines. |
 | `isEmpty()` | Whether the document is empty. |
 | `getStats()` | `{ characters, charactersWithSpaces, words, paragraphs, sentences, lines, readingTimeMinutes }`. |
-| `on(event, fn)` / `off(event, fn)` | Listen for `change`, `focus`, `blur`, `selectionChange` or `destroy`. `on` returns an unsubscribe function. |
+| `on(event, fn)` / `off(event, fn)` | Listen for `change`, `focus`, `blur`, `selectionChange`, `notify`, `clickNode` or `destroy`. `on` returns an unsubscribe function. |
 | `focus()` / `blur()` / `hasFocus()` | Focus management. |
 | `setReadOnly(bool)` / `isReadOnly()` | Toggle editing. |
 | `setTheme(theme)` / `setAccentColor(color)` | Change the look at runtime. |
@@ -345,7 +347,11 @@ Load `TextColorPlugin` and `HighlightPlugin` together to get one picker with Tex
 | `setHeight(value)` / `setWidth(value)` | Resize the editor. |
 | `destroy()` | Removes the editor and puts the current HTML back into the original element. |
 
-Properties: `element` (the editable element), `container` (the editor's outer element), `config`, `toolbar`, `history` (`undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`), and for advanced use `view`, `state` and `schema` (ProseMirror).
+Properties: `element` (the editable element), `container` (the editor's outer element), `textarea`, `config`, `toolbar`, `history` (`undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`), and for advanced use `view`, `state` and `schema` (ProseMirror). Editors created from `data-maxi-editor` are also on their element, as `element.maxiEditor`.
+
+For `data-maxi-editor` markup: `startAutoInit()`, `stopAutoInit()`, `autoInit(root)`, `initElement(element, overrides)`, `configFromElement(element)` and `presets`. The CDN build calls `startAutoInit()` for you.
+
+Every option, command, event and CSS variable is in the [API reference](docs/API.md).
 
 ```js
 const editor = MaxiEditor.set('#editor', {
