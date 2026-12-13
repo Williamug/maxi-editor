@@ -1,5 +1,7 @@
 # MaxiEditor
 
+[![npm](https://img.shields.io/npm/v/@williamug/maxi-editor?logo=npm)](https://www.npmjs.com/package/@williamug/maxi-editor)
+[![jsDelivr](https://data.jsdelivr.com/v1/package/gh/Williamug/maxi-editor/badge)](https://www.jsdelivr.com/package/gh/Williamug/maxi-editor)
 [![CI](https://github.com/Williamug/maxi-editor/actions/workflows/ci.yml/badge.svg)](https://github.com/Williamug/maxi-editor/actions/workflows/ci.yml)
 ![GitHub License](https://img.shields.io/github/license/williamug/maxi-editor)
 ![WCAG 2.1 AA](https://img.shields.io/badge/accessibility-WCAG%202.1%20AA-4f46e5)
