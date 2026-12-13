@@ -18,6 +18,12 @@ export {
   ImageUploadPlugin
 } from './plugins/index.js';
 
+// Create editors from markup: <textarea data-maxi-editor></textarea>
+export {
+  autoInit, startAutoInit, stopAutoInit, initElement, configFromElement, presets
+} from './auto.js';
+export { livewireImageUploader } from './integrations/livewire.js';
+
 // Export utilities (for advanced users)
 export { Sanitizer, escapeHTML, isSafeURL } from './core/Sanitizer.js';
 export { Modal } from './ui/Modal.js';
