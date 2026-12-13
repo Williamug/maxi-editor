@@ -17,6 +17,7 @@
 
 - [A closer look](#a-closer-look)
 - [Quick start](#quick-start)
+- [Laravel and Livewire](#laravel-and-livewire)
 - [Installation](#installation)
 - [Features](#features)
 - [Using the editor in a form](#using-the-editor-in-a-form)
@@ -141,6 +142,24 @@ Copy this into an HTML file and open it in a browser:
 </html>
 ```
 
+## Laravel and Livewire
+
+```bash
+composer require williamug/maxi-editor
+```
+
+```blade
+<head>
+    @maxiEditorAssets
+</head>
+
+<x-maxi-editor wire:model="body" />
+```
+
+That's it. `wire:model` and its `.live`, `.blur` and `.debounce` modifiers work, and so do server-side changes such as `$this->reset('body')`, validation errors, `@if` and `wire:navigate`. Add the `WithMaxiEditorUploads` trait to the Livewire component and pasted or dropped images are uploaded through Livewire and stored by your app. In plain Blade forms, `<x-maxi-editor name="body" :value="$post->body" />` keeps `old()` input after a failed validation. Works with Laravel 12 and 13 and Livewire 3 and 4.
+
+Full guide: [docs/LARAVEL.md](docs/LARAVEL.md).
+
 ## Installation
 
 ### CDN
@@ -152,7 +171,7 @@ The UMD build includes the editor, **all built-in plugins**, DOMPurify and the s
 <script src="https://cdn.jsdelivr.net/npm/maxi-editor@3/dist/maxi-editor.min.js"></script>
 ```
 
-Plugins are available as properties of the global `MaxiEditor`, for example `MaxiEditor.TablePlugin`.
+Plugins are available as properties of the global `MaxiEditor`, for example `MaxiEditor.TablePlugin`. The CDN build also turns every `data-maxi-editor` element into an editor, so you may not need any JavaScript at all (see [Using the editor in a form](#using-the-editor-in-a-form)).
 
 ### npm
 
@@ -172,6 +191,8 @@ const editor = MaxiEditor.set('#editor', {
   placeholder: 'Enter your description here...'
 });
 ```
+
+TypeScript types are included.
 
 Icons are built in, so the editor makes no extra network requests.
 
@@ -197,24 +218,37 @@ Icons are built in, so the editor makes no extra network requests.
 
 **For developers**
 - Clean HTML or JSON output, `onChange` and other events, and read-only mode.
-- Enhancing a `<textarea>` keeps it in sync, so plain forms just work.
+- `<textarea data-maxi-editor>` needs no JavaScript, and the textarea stays in step both ways, so forms, Livewire's `wire:model` and Alpine's `x-model` just work. There's a [Laravel package](docs/LARAVEL.md) too.
+- TypeScript types included.
 - A plugin API for commands, toolbar items, shortcuts, slash commands and ProseMirror plugins.
 - Everything loaded or pasted is sanitized with [DOMPurify](https://github.com/cure53/DOMPurify) (bundled), and the document schema only allows known elements and safe URLs.
 
 ## Using the editor in a form
 
-Point the editor at a `<textarea>` and it will enhance it: the textarea is hidden and kept up to date, so the form submits the HTML with no extra code.
+Add `data-maxi-editor` to a `<textarea>` and it becomes an editor, with no JavaScript to write. The textarea is hidden and kept up to date, so the form submits the HTML:
 
 ```html
 <form method="post">
-  <textarea name="body"><p>Initial content</p></textarea>
+  <label for="body">Body</label>
+  <textarea id="body" name="body" data-maxi-editor required><p>Initial content</p></textarea>
   <button type="submit">Save</button>
 </form>
-
-<script>
-  MaxiEditor.set('textarea[name="body"]', { toolbar: ['bold', 'italic', 'insertLink'], plugins: [MaxiEditor.InsertLinkPlugin] });
-</script>
 ```
+
+- `data-maxi-editor` gives the full toolbar. Use `data-maxi-editor="minimal"` for a smaller one, or JSON for any [option](#configuration): `data-maxi-editor='{"toolbar": ["bold", "italic"], "height": "300px"}'`. The plugins the toolbar needs are added for you.
+- The textarea's `<label>`, `placeholder`, `required`, `readonly` and `autofocus` are used. An empty required editor is highlighted and focused when the form is submitted.
+- Editors are also created for textareas added later (by Livewire, Alpine, htmx...) and destroyed when they're removed. Each one is available as `textarea.maxiEditor`.
+- With a bundler, call `startAutoInit()` from `maxi-editor` once. The CDN build does it for you.
+
+The textarea behaves like an ordinary input for other code: typing fires `input` on it (and `change` when the editor loses focus), and setting `textarea.value` updates the editor. So Alpine's `x-model`, Livewire's `wire:model` and form libraries work as usual:
+
+```html
+<div x-data="{ body: '' }">
+  <textarea x-model="body" data-maxi-editor></textarea>
+</div>
+```
+
+You can also create the editor yourself, with `MaxiEditor.set('textarea[name="body"]', { ...options })`.
 
 > Client-side sanitization is not a substitute for server-side validation. Always sanitize submitted HTML on the server too. See [SECURITY.md](SECURITY.md).
 
@@ -407,10 +441,20 @@ npm install
 npm run dev       # dev server with live reload (URL printed on startup, usually http://localhost:8080/examples/)
 npm test          # unit tests (Jest + jsdom)
 npm run test:e2e  # build, then browser and accessibility tests (Playwright + axe)
+npm run test:types  # check the TypeScript types
 npm run build     # build dist/
 ```
 
 The first time you run the browser tests, install Chromium with `npx playwright install chromium`.
+
+The Laravel package (`laravel/`, with `composer.json` at the root) has its own tests:
+
+```bash
+composer install
+composer test             # PHPUnit: Blade component, uploads trait, asset route
+npm run test:livewire     # Livewire, Blade form and Alpine tests in a real browser
+composer serve            # the test app at http://127.0.0.1:8000/post
+```
 
 The `examples/` folder has:
 - `index.html`: a playground with every plugin enabled, theme and read-only switches, live HTML/JSON output and built-in XSS checks.
