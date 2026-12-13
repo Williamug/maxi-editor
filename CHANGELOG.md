@@ -17,7 +17,7 @@ Planned as **3.0.0**: the editing engine has been replaced, see "Breaking change
 - `setContent()` is no longer undoable unless you pass `{ addToHistory: true }`
 - Shortcuts use ProseMirror key names (`Mod-Shift-t`); the v2 form (`Ctrl+Shift+T`) is still accepted
 - Removed: the `Selection` export, `src/commands/`, `core/History.js` and the `handlePaste` option
-- About 110 KB gzipped for the full browser build (was about 22 KB)
+- About 120 KB gzipped for the full browser build (was about 22 KB)
 
 ### Added
 - Redesigned UI: icon toolbar with automatic groups, dropdowns for text style, font and alignment, tooltips with shortcuts, and items that don't fit move into a "More" menu
@@ -34,6 +34,12 @@ Planned as **3.0.0**: the editing engine has been replaced, see "Breaking change
 - Enhancing a `<textarea>` keeps its value in sync for plain form posts
 - Neighbouring lists of the same type are merged; Tab nests list items and never traps focus outside lists and tables
 - Accessible dialogs (`role="dialog"`, focus trap, focus return) and keyboard-operable menus
+- Floating formatting toolbar on text selection (`bubbleMenu`), placed so it never covers the main toolbar
+- Slash commands (`slashCommands`): type `/` to insert blocks, with filtering, keyboard navigation and `registerSlashCommand()` for plugins
+- Markdown shortcuts (`markdownShortcuts`) for headings, quotes, lists, task lists, code blocks, dividers and inline formatting, undone with Backspace; `typography` for em dashes and ellipses
+- Task lists (`taskList` toolbar item, `Mod+Shift+9`, `[ ] `), saved as `<ul data-type="taskList"><li data-checked="…">`
+- Images: drag handle to resize and an image toolbar for alt text, preset sizes, original size and removal (`imageResize`)
+- Links: URLs are linked as you type, and pasting a URL over selected text links it (`autolink`)
 - The CDN/UMD build now includes every plugin, available as `MaxiEditor.HighlightPlugin` and so on
 - `escapeHTML`, `isSafeURL` and `schema` are exported
 - `sanitizerOptions` config is now applied (it was documented but ignored)

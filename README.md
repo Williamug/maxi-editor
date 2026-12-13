@@ -11,7 +11,10 @@ MaxiEditor is a modern, customizable rich text editor for the web. It is built o
 - **Modern UI** – grouped toolbar with icons, dropdowns and tooltips; light, dark and system themes; your own accent colour.
 - **Responsive toolbar** – items that don't fit move into a "More" menu.
 - **Inline popovers** – links, colours and tables are edited in place, not in browser prompts.
-- **Rich content** – headings, quotes, code blocks, lists with nesting, tables with resizable columns, images with paste and drag-and-drop.
+- **Floating toolbar** – select text and the most used formatting appears right above it.
+- **Slash commands** – type `/` to insert headings, lists, task lists, quotes, code, dividers, tables and images.
+- **Markdown shortcuts** – `# `, `- `, `1. `, `[ ] `, `> `, ```` ``` ````, `---`, `**bold**`, `*italic*`, `` `code` ``, `~~strike~~` format as you type; Backspace undoes.
+- **Rich content** – headings, quotes, code blocks, nested and task lists, tables with resizable columns, images you can resize and caption with alt text, URLs that link themselves.
 - **Plugin architecture** – add only the features you need, or write your own.
 - **Security** – everything loaded or pasted is sanitized with [DOMPurify](https://github.com/cure53/DOMPurify) (bundled), and the document schema only allows known elements and safe URLs.
 - **Accessible** – ARIA roles, one tab stop for the toolbar with arrow-key navigation, keyboard-operable menus, and Tab never traps focus. See [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md).
@@ -117,6 +120,12 @@ Point the editor at a `<textarea>` and it will enhance it: the textarea is hidde
 | `keyboardShortcuts` | `boolean` | `true` | Enable the built-in keyboard shortcuts. |
 | `customShortcuts` | `object` | `{}` | Extra shortcuts, e.g. `{ 'Mod-Shift-t': 'insertTable' }`. |
 | `colorPalette` | `string[]` | built in | Swatches shown by the colour picker. |
+| `bubbleMenu` | `boolean \| string[]` | `true` | Floating toolbar on text selection. Pass item names to choose its buttons (default: bold, italic, underline, strikethrough, code, link, text colour, highlight; unavailable ones are skipped). |
+| `slashCommands` | `boolean` | `true` | The `/` menu and the "Type / for commands" hint. |
+| `markdownShortcuts` | `boolean` | `true` | Markdown-style formatting while typing. |
+| `typography` | `boolean` | `true` | `--` becomes an em dash and `...` an ellipsis. |
+| `imageResize` | `boolean` | `true` | Resize handle and image toolbar (alt text, sizes, remove) on selected images. |
+| `autolink` | `boolean` | `true` | Link URLs as you type them, and link selected text when a URL is pasted over it (`InsertLinkPlugin`). |
 | `onChange` | `(editor) => void` | – | Called after every content change. Also `onFocus`, `onBlur` and `onSelectionChange`. |
 | `maxImageSize` | `number` | `5242880` | Max image size in bytes (`ImageUploadPlugin`). |
 | `allowedImageTypes` | `string[]` | jpeg, png, gif, webp | Accepted MIME types (`ImageUploadPlugin`). |
@@ -133,7 +142,7 @@ Built in:
 | Block | `headingSelector` (text style dropdown), `fontSelector` |
 | Text | `bold`, `italic`, `underline`, `strikethrough`, `code`, `clearFormatting` |
 | Alignment | `align` (dropdown), or `justifyLeft`, `justifyCenter`, `justifyRight`, `justifyFull` |
-| Lists | `insertUnorderedList`, `insertOrderedList`, `outdent`, `indent` |
+| Lists | `insertUnorderedList`, `insertOrderedList`, `taskList`, `outdent`, `indent` |
 | Blocks | `blockquote`, `codeBlock`, `horizontalRule` |
 | View | `fullscreen` |
 
@@ -170,6 +179,7 @@ Load `TextColorPlugin` and `HighlightPlugin` together to get one picker with Tex
 | `toggleFullscreen(on?)` | Enter or leave full screen. |
 | `registerCommand(name, handler)` / `executeCommand(name, value?)` | Add and run commands. |
 | `registerToolbarItem(name, definition)` | Add a toolbar item (see below). |
+| `registerSlashCommand(item)` | Add an entry to the `/` menu (see below). |
 | `addShortcut(key, command)` | Add a keyboard shortcut. |
 | `notify(message, type?)` | Show a short toast (`'info'`, `'success'` or `'error'`). |
 | `setHeight(value)` / `setWidth(value)` | Resize the editor. |
@@ -214,6 +224,20 @@ MaxiEditor.set('#editor', {
 });
 ```
 
+Plugins and apps can add entries to the slash menu too:
+
+```js
+editor.registerSlashCommand({
+  id: 'signature',
+  label: 'Signature',
+  hint: 'Insert my email signature',
+  icon: 'pencil',
+  group: 'Insert',
+  keywords: ['sign', 'footer'],
+  run: (editor) => editor.executeCommand('insertTimestamp')
+});
+```
+
 Toolbar item definitions can also provide `isActive(editor)`, `isEnabled(editor)`, a `menu(editor)` that returns dropdown items, or a custom `run(editor, button)`. See `src/ui/toolbarItems.js` for the built-in ones.
 
 ## Styling
@@ -234,7 +258,7 @@ See the top of `src/maxi-editor.css` for the full list, including the dark-theme
 
 ## Bundle size
 
-The browser build (`dist/maxi-editor.min.js`, every plugin included) is about 110 KB gzipped, most of it ProseMirror. With a bundler, importing from `@williamug/maxi-editor` lets you leave out plugins you don't use; `TablePlugin` is the largest.
+The browser build (`dist/maxi-editor.min.js`, every plugin included) is about 120 KB gzipped, most of it ProseMirror. With a bundler, importing from `@williamug/maxi-editor` lets you leave out plugins you don't use; `TablePlugin` is the largest.
 
 ## Development
 

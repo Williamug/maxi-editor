@@ -25,8 +25,32 @@ A shortcut only works when its command is available: for example `Mod+K` needs `
 | `Mod+Shift+B` | Quote |
 | `Mod+Shift+7` | Numbered list |
 | `Mod+Shift+8` | Bulleted list |
+| `Mod+Shift+9` | Task list |
 | `Mod+]` / `Mod+[` | Increase / decrease indent |
 | `Mod+Shift+L` / `E` / `R` / `J` | Align left / center / right / justify |
+
+## Markdown shortcuts
+
+Type these at the start of a line (block) or around text (inline). Press Backspace straight away to undo the conversion. Turn them off with `markdownShortcuts: false`.
+
+| Type | Result |
+| --- | --- |
+| `# ` … `###### ` | Heading 1–6 (limited by `headingLevels`) |
+| `> ` | Quote |
+| `- `, `* ` or `+ ` | Bulleted list |
+| `1. ` | Numbered list (starts at the number typed) |
+| `[ ] ` / `[x] ` | Task list item, unchecked / checked |
+| ```` ``` ```` | Code block |
+| `---` | Divider |
+| `**bold**` or `__bold__` | **bold** |
+| `*italic*` or `_italic_` | *italic* |
+| `` `code` `` | `code` |
+| `~~strike~~` | ~~strike~~ |
+| `--` / `...` | — / … (`typography: false` turns these off) |
+
+## Slash commands
+
+Type `/` at the start of a line or after a space to open the insert menu. Keep typing to filter, use `↑`/`↓` to choose, and `Enter` or `Tab` to insert. `Escape` closes the menu.
 
 ## Editing
 
@@ -36,7 +60,7 @@ A shortcut only works when its command is available: for example `Mod+K` needs `
 | `Mod+Shift+Z` or `Mod+Y` | Redo |
 | `Shift+Enter` | Line break inside a paragraph |
 | `Tab` / `Shift+Tab` | In a list: nest / un-nest the item. In a table: next / previous cell |
-| `Escape` | Close a menu or popover; leave full screen |
+| `Escape` | Close a menu, popover or the floating toolbar; leave full screen |
 
 Outside lists and tables, `Tab` is not captured, so keyboard users can always move focus out of the editor.
 

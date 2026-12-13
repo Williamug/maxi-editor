@@ -124,9 +124,10 @@
       <div class="panel">
         <div id="editor"></div>
         <p class="hint">
-          Try: select text and press <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd>, <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> for a link,
-          <kbd>Tab</kbd> in a list or table, the colour and table buttons, drag an image in,
-          or narrow the window to see items move into the <strong>⋯</strong> menu.
+          Try: type <kbd>/</kbd> on an empty line, select text for the floating toolbar, use Markdown
+          (<kbd>#</kbd> <kbd>-</kbd> <kbd>[ ]</kbd> <kbd>&gt;</kbd> <kbd>**bold**</kbd> <kbd>`code`</kbd> <kbd>---</kbd>),
+          paste a URL over selected text, click an image to resize it, or narrow the window to see items move
+          into the <strong>⋯</strong> menu.
         </p>
       </div>
 
@@ -190,6 +191,19 @@
       TablePlugin, TextColorPlugin, BackgroundColorPlugin, ImageUploadPlugin, Sanitizer
     } = MaxiEditor;
 
+    // A PNG drawn at runtime (the sanitizer only accepts raster data: images)
+    function banner() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 480; canvas.height = 200;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 480, 200);
+      gradient.addColorStop(0, '#6366f1'); gradient.addColorStop(1, '#0ea5e9');
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, 480, 200);
+      ctx.fillStyle = '#fff'; ctx.font = '600 26px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Click me, then drag the corner', 240, 110);
+      return canvas.toDataURL('image/png');
+    }
+
     const SAMPLE = `
       <h1>Welcome to MaxiEditor</h1>
       <p>This is a <strong>playground</strong> for testing the editor in a real browser.
@@ -199,11 +213,13 @@
       <h2>Lists</h2>
       <ul><li><p>First item</p></li><li><p>Second item</p><ul><li><p>Nested with Tab</p></li></ul></li></ul>
       <ol><li><p>One</p></li><li><p>Two</p></li></ol>
+      <ul data-type="taskList"><li data-checked="true"><p>Ship the ProseMirror engine</p></li><li data-checked="false"><p>Slash commands and Markdown shortcuts</p></li></ul>
       <blockquote><p>A quote. Choose “Normal text” in the style menu to turn it back.</p></blockquote>
       <pre><code>const editor = MaxiEditor.set('#editor', { theme: 'auto' });</code></pre>
       <h2>A table</h2>
       <table><tr><th>Feature</th><th>Status</th></tr><tr><td>ProseMirror engine</td><td>Phase 2</td></tr><tr><td>Slash commands</td><td>Phase 3</td></tr></table>
       <p style="text-align: center">Centered paragraph.</p>
+      <p><img src="${banner()}" alt="Gradient banner" width="360"></p>
       <hr>
       <p>The end.</p>
     `;
@@ -219,7 +235,7 @@
           'bold', 'italic', 'underline', 'strikethrough', 'code',
           'textColor', 'highlight',
           'align',
-          'insertUnorderedList', 'insertOrderedList', 'outdent', 'indent',
+          'insertUnorderedList', 'insertOrderedList', 'taskList', 'outdent', 'indent',
           'insertLink', 'removeLink', 'insertImage', 'insertTable', 'blockquote', 'codeBlock', 'horizontalRule',
           'clearFormatting', 'fullscreen'
         ],
