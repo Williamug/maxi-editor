@@ -112,7 +112,9 @@ test.describe('Livewire', () => {
     await chooser.setFiles({ name: 'dot.png', mimeType: 'image/png', buffer: png });
     await page.locator('.maxi-modal button:has-text("Insert")').click();
     const image = page.locator('#body + .maxi .maxi-content img:not(.ProseMirror-separator)');
-    await expect(image).toHaveAttribute('src', /\/storage\/maxi-editor\/[A-Za-z0-9]+\.png$/);
+    await expect(image).toHaveAttribute('src', /^\/storage\/maxi-editor\/[A-Za-z0-9]+\.png$/);
+    // The stored file is served back
+    await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth)).toBe(1);
 
     const refused = await page.evaluate(async () => {
       const editor = document.getElementById('body').maxiEditor;

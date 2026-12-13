@@ -4,8 +4,10 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::view('/post', 'post');
+Route::get('/storage/{path}', fn (string $path) => Storage::disk('public')->response($path))->where('path', '.*');
 Route::view('/raw', 'raw');
 Route::view('/alpine', 'alpine');
 Route::view('/form', 'form');
