@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Planned as **3.0.0**: the editing engine has been replaced, see "Breaking changes".
+## [3.0.0] - 2026-12-13
+
+The editing engine has been replaced and the UI redesigned; see "Breaking changes".
 
 ### Breaking changes
 - The editor now runs on [ProseMirror](https://prosemirror.net) instead of `document.execCommand`. Content is held in a document model, so the output HTML is normalized: list items contain paragraphs (`<li><p>…</p></li>`), `<b>`/`<i>`/`<strike>`/`<font color>` become `<strong>`/`<em>`/`<s>`/`<span style="color">`, and markup the editor doesn't support is dropped
@@ -16,7 +18,7 @@ Planned as **3.0.0**: the editing engine has been replaced, see "Breaking change
 - `editor.history` is now a small facade (`undo`, `redo`, `canUndo`, `canRedo`, `clear`, `depth`); `history.save()` and `history.stack` are gone
 - `setContent()` is no longer undoable unless you pass `{ addToHistory: true }`
 - Shortcuts use ProseMirror key names (`Mod-Shift-t`); the v2 form (`Ctrl+Shift+T`) is still accepted
-- Removed: the `Selection` export, `src/commands/`, `core/History.js` and the `handlePaste` option
+- Removed: the `Selection` export, `src/commands/`, `core/History.js`, the unused `utils/a11y.js` and `utils/errorHandler.js`, and the `handlePaste` option
 - About 120 KB gzipped for the full browser build (was about 22 KB)
 
 ### Added
@@ -40,6 +42,8 @@ Planned as **3.0.0**: the editing engine has been replaced, see "Breaking change
 - Task lists (`taskList` toolbar item, `Mod+Shift+9`, `[ ] `), saved as `<ul data-type="taskList"><li data-checked="…">`
 - Images: drag handle to resize and an image toolbar for alt text, preset sizes, original size and removal (`imageResize`)
 - Links: URLs are linked as you type, and pasting a URL over selected text links it (`autolink`)
+- Accessibility: WCAG 2.1 AA audit with axe in light and dark themes in CI; a polite live region that announces formatting shortcuts ("Bold on") and the highlighted slash command; `announce()` for apps; `aria-activedescendant` while the slash menu is open; contrast-safe accent, danger and focus colours in dark mode; Windows High Contrast (`forced-colors`) styles; reduced-motion support. See `docs/ACCESSIBILITY.md`
+- Browser test suite (Playwright): `npm run test:e2e`, also run in CI
 - The CDN/UMD build now includes every plugin, available as `MaxiEditor.HighlightPlugin` and so on
 - `escapeHTML`, `isSafeURL` and `schema` are exported
 - `sanitizerOptions` config is now applied (it was documented but ignored)
@@ -201,5 +205,7 @@ editor.destroy(); // Always call when done
 
 ---
 
-[2.0.0]: https://github.com/username/maxi-editor/releases/tag/v2.0.0
-[1.0.0]: https://github.com/username/maxi-editor/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/Williamug/maxi-editor/compare/v2.0.1...v3.0.0
+[2.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v2.0.0
+[1.0.0]: https://github.com/Williamug/maxi-editor/releases/tag/v1.0.0

@@ -17,14 +17,14 @@ MaxiEditor is a modern, customizable rich text editor for the web. It is built o
 - **Rich content** – headings, quotes, code blocks, nested and task lists, tables with resizable columns, images you can resize and caption with alt text, URLs that link themselves.
 - **Plugin architecture** – add only the features you need, or write your own.
 - **Security** – everything loaded or pasted is sanitized with [DOMPurify](https://github.com/cure53/DOMPurify) (bundled), and the document schema only allows known elements and safe URLs.
-- **Accessible** – ARIA roles, one tab stop for the toolbar with arrow-key navigation, keyboard-operable menus, and Tab never traps focus. See [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md).
+- **Accessible** – audited against WCAG 2.1 AA with axe in both themes on every change; fully keyboard operable, screen-reader announcements, reduced-motion and Windows High Contrast support. See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) and [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md).
 - **Developer friendly** – `onChange` events, HTML or JSON output, read-only mode, textarea enhancement for plain forms.
 
 ## Installation
 
 ### CDN
 
-The UMD build includes the editor, **all built-in plugins**, DOMPurify and the stylesheet. Replace `{version}` with a [release tag](https://github.com/Williamug/maxi-editor/tags):
+The UMD build includes the editor, **all built-in plugins**, DOMPurify and the stylesheet. Replace `{version}` with a [release tag](https://github.com/Williamug/maxi-editor/tags), such as `v3.0.0`:
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Williamug/maxi-editor@{version}/dist/maxi-editor.min.css">
@@ -182,6 +182,7 @@ Load `TextColorPlugin` and `HighlightPlugin` together to get one picker with Tex
 | `registerSlashCommand(item)` | Add an entry to the `/` menu (see below). |
 | `addShortcut(key, command)` | Add a keyboard shortcut. |
 | `notify(message, type?)` | Show a short toast (`'info'`, `'success'` or `'error'`). |
+| `announce(message)` | Read a message to screen-reader users without showing anything. |
 | `setHeight(value)` / `setWidth(value)` | Resize the editor. |
 | `destroy()` | Removes the editor and puts the current HTML back into the original element. |
 
@@ -265,9 +266,12 @@ The browser build (`dist/maxi-editor.min.js`, every plugin included) is about 12
 ```bash
 npm install
 npm run dev     # dev server with live reload (URL printed on startup, usually http://localhost:8080/examples/)
-npm test        # run the test suite
-npm run build   # build dist/
+npm test          # unit tests (Jest + jsdom)
+npm run test:e2e  # build, then browser and accessibility tests (Playwright + axe)
+npm run build     # build dist/
 ```
+
+The first time you run the browser tests, install Chromium with `npx playwright install chromium`.
 
 The `examples/` folder has a playground with every plugin enabled, theme and read-only switches, live HTML/JSON output and built-in XSS checks, plus a memory/performance test page.
 
