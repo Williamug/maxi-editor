@@ -1,0 +1,22 @@
+# Kept out of the archives Composer downloads (and GitHub's source archives).
+# npm uses the "files" list in package.json instead.
+/.github            export-ignore
+/.vscode            export-ignore
+/e2e                export-ignore
+/examples           export-ignore
+/images             export-ignore
+/laravel/e2e        export-ignore
+/laravel/tests      export-ignore
+/src/__tests__      export-ignore
+/types/__tests__    export-ignore
+/workbench          export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/babel.config.cjs   export-ignore
+/jest.config.cjs    export-ignore
+/jest.setup.js      export-ignore
+/phpunit.xml.dist   export-ignore
+/playwright.config.js           export-ignore
+/playwright.livewire.config.js  export-ignore
+/testbench.yaml     export-ignore
+/webpack.*.cjs      export-ignore

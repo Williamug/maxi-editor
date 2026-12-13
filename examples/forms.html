@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MaxiEditor: forms without JavaScript</title>
+  <link rel="stylesheet" href="../dist/maxi-editor.min.css">
+  <!-- The CDN build turns every [data-maxi-editor] element into an editor -->
+  <script src="../dist/maxi-editor.min.js" defer></script>
+  <style>
+    :root { --bg: #f6f7f9; --panel: #fff; --text: #1f2328; --muted: #656d76; --border: #d8dee4; --accent: #2563eb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    header h1 { font-size: 18px; margin: 0; }
+    header nav { display: flex; gap: 12px; margin-left: auto; font-size: 14px; }
+    header a { color: var(--accent); text-decoration: none; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; }
+    section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    section h2 { font-size: 17px; margin: 0 0 4px; }
+    section > p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+    label.field { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: #f6f8fa; color: var(--text); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    pre { margin: 12px 0 0; background: #0d1117; color: #e6edf3; padding: 12px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+    code { font-size: 13px; }
+    .saved { margin-top: 12px; border: 1px dashed var(--border); border-radius: 8px; --maxi-content-padding: 12px 16px; }
+    .saved:empty { display: none; }
+    ol.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin: 12px 0 0; padding-left: 20px; max-height: 160px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MaxiEditor: forms without JavaScript</h1>
+    <nav>
+      <a href="./">Playground</a>
+      <a href="./showcase.html">Showcase</a>
+      <a href="./forms.html">Forms</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="basic">
+      <h2>1. A form field</h2>
+      <p><code>&lt;textarea name="body" data-maxi-editor required&gt;</code>: the full toolbar, the label as its accessible name, and the form submits the HTML. Submit it empty to see the required check.</p>
+      <form id="post-form">
+        <label class="field" for="body">Body</label>
+        <textarea id="body" name="body" data-maxi-editor required placeholder="Write your post…"><p>Hello from a <strong>plain form</strong>.</p><ul data-type="taskList"><li data-checked="true"><p>Write the post</p></li><li data-checked="false"><p>Publish it</p></li></ul></textarea>
+        <div class="row">
+          <button class="primary" type="submit" id="submit">Submit</button>
+          <button type="reset" id="reset">Reset form</button>
+        </div>
+      </form>
+      <p style="margin:14px 0 0;font-size:13px;color:var(--muted)">What the server receives, and the same HTML shown with <code>&lt;div class="maxi-root maxi-content"&gt;</code>:</p>
+      <pre id="submitted">(submit the form)</pre>
+      <div id="saved" class="saved maxi-root maxi-content"></div>
+    </section>
+
+    <section id="options">
+      <h2>2. Presets and options</h2>
+      <p><code>data-maxi-editor="minimal"</code>, and JSON options: <code>data-maxi-editor='{"toolbar": ["bold", "italic", "insertTable"], "theme": "dark"}'</code>. The table plugin is added because the toolbar asks for it.</p>
+      <label class="field" for="summary">Summary</label>
+      <textarea id="summary" data-maxi-editor="minimal"><p>A <em>minimal</em> editor.</p></textarea>
+      <br>
+      <label class="field" for="notes">Notes</label>
+      <textarea id="notes" data-maxi-editor='{"toolbar": ["bold", "italic", "insertTable"], "theme": "dark", "height": "160px"}'><p>Dark, with tables.</p></textarea>
+    </section>
+
+    <section id="events">
+      <h2>3. It behaves like an input</h2>
+      <p>Typing fires <code>input</code> on the textarea, leaving the editor fires <code>change</code> and <code>blur</code>, and setting <code>textarea.value</code> updates the editor. This is what Livewire's <code>wire:model</code> and Alpine's <code>x-model</code> rely on.</p>
+      <label class="field" for="synced">Synced field</label>
+      <textarea id="synced" data-maxi-editor="minimal"><p>Type here, then click elsewhere.</p></textarea>
+      <div class="row">
+        <button type="button" id="set-value">Set textarea.value from code</button>
+      </div>
+      <ol class="log" id="log"></ol>
+    </section>
+
+    <section id="dynamic">
+      <h2>4. Fields added later</h2>
+      <p>Editors are created for <code>[data-maxi-editor]</code> elements added at any time (by Livewire, Alpine, htmx…) and destroyed when they're removed.</p>
+      <div id="dynamic-fields"></div>
+      <div class="row">
+        <button type="button" id="add-field">Add a field</button>
+        <button type="button" id="remove-field">Remove the last field</button>
+      </div>
+      <p id="count" style="margin:10px 0 0;font-size:13px"></p>
+    </section>
+  </main>
+
+  <script>
+    // Nothing below is needed for the editors to work: it only shows what they do.
+    document.getElementById('post-form').addEventListener('submit', (event) => {
+      event.preventDefault(); // a real form would send this to the server
+      const html = new FormData(event.target).get('body');
+      document.getElementById('submitted').textContent = html;
+      // Display saved HTML like the editor does. Sanitize it on the server first!
+      document.getElementById('saved').innerHTML = html;
+    });
+
+    const log = document.getElementById('log');
+    const synced = document.getElementById('synced');
+    ['input', 'change', 'blur'].forEach(type => synced.addEventListener(type, () => {
+      const item = document.createElement('li');
+      item.textContent = `${type}: ${synced.value.slice(0, 60)}`;
+      log.prepend(item);
+    }));
+    document.getElementById('set-value').addEventListener('click', () => {
+      synced.value = `<p>Set from code at <strong>${new Date().toLocaleTimeString()}</strong></p>`;
+    });
+
+    const fields = document.getElementById('dynamic-fields');
+    const count = () => {
+      document.getElementById('count').textContent = `Editors on this page: ${document.querySelectorAll('.maxi-root.maxi').length}`;
+    };
+    let added = 0;
+    document.getElementById('add-field').addEventListener('click', () => {
+      added++;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'dynamic-field';
+      wrapper.style.marginBottom = '12px';
+      wrapper.innerHTML = `<label class="field" for="extra-${added}">Extra field ${added}</label>
+        <textarea id="extra-${added}" name="extra[]" data-maxi-editor="minimal"><p>Field ${added}</p></textarea>`;
+      fields.appendChild(wrapper);
+      setTimeout(count);
+    });
+    document.getElementById('remove-field').addEventListener('click', () => {
+      const last = fields.lastElementChild;
+      if (last) last.remove();
+      setTimeout(count, 50);
+    });
+    document.addEventListener('maxi:init', () => setTimeout(count));
+  </script>
+</body>
+</html>

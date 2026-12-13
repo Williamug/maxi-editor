@@ -5,13 +5,18 @@
   "description": "MaxiEditor is a free, open source, modern rich text editor built on ProseMirror: a clean, themeable UI with a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, plus a plugin architecture and sanitized, predictable HTML output.",
   "main": "dist/maxi-editor.min.js",
   "module": "src/index.js",
+  "types": "types/index.d.ts",
   "style": "dist/maxi-editor.min.css",
   "exports": {
     ".": {
+      "types": "./types/index.d.ts",
       "import": "./src/index.js",
       "default": "./dist/maxi-editor.min.js"
     },
-    "./plugins": "./src/plugins/index.js",
+    "./plugins": {
+      "types": "./types/plugins.d.ts",
+      "default": "./src/plugins/index.js"
+    },
     "./style.css": "./dist/maxi-editor.min.css",
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"
@@ -21,6 +26,8 @@
     "src",
     "!src/__tests__",
     "!src/test-fixtures.js",
+    "types",
+    "!types/__tests__",
     "docs"
   ],
   "sideEffects": [
@@ -35,7 +42,9 @@
     "test:coverage": "jest --config=jest.config.cjs --coverage",
     "prepare": "npm run build",
     "test:e2e": "npm run build && playwright test",
-    "test:all": "npm test && npm run test:e2e"
+    "test:all": "npm test && npm run test:e2e",
+    "test:types": "tsc -p types/__tests__/tsconfig.json",
+    "test:livewire": "npm run build && playwright test -c playwright.livewire.config.js"
   },
   "repository": {
     "type": "git",
@@ -74,6 +83,7 @@
     "jest-environment-jsdom": "^30.2.0",
     "mini-css-extract-plugin": "^2.9.4",
     "terser-webpack-plugin": "^5.3.16",
+    "typescript": "^5.9.3",
     "webpack": "^5.113.0",
     "webpack-cli": "^6.0.1",
     "webpack-dev-server": "^5.2.7"

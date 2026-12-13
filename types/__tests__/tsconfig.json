@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "skipLibCheck": false,
+    "types": [],
+    "paths": {
+      "maxi-editor": ["../index.d.ts"],
+      "maxi-editor/plugins": ["../plugins.d.ts"]
+    }
+  },
+  "files": ["usage.ts"]
+}

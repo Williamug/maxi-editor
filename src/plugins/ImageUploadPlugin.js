@@ -107,7 +107,8 @@ export class ImageUploadPlugin {
         insert({ ...source, alt: file.name.replace(/\.[^/.]+$/, '') }, pos);
       } catch (error) {
         console.error('MaxiEditor: image upload failed', error);
-        editor.notify('The image could not be added. Please try again.', 'error');
+        // An uploader can set error.userMessage, e.g. a server validation message
+        editor.notify((error && error.userMessage) || 'The image could not be added. Please try again.', 'error');
       }
     };
 
@@ -146,7 +147,7 @@ export class ImageUploadPlugin {
                 insert({ ...source, alt, width: width || source.width || null });
               } catch (error) {
                 console.error('MaxiEditor: image insert failed', error);
-                editor.notify('The image could not be added. Please try again.', 'error');
+                editor.notify((error && error.userMessage) || 'The image could not be added. Please try again.', 'error');
               }
             }
           }
