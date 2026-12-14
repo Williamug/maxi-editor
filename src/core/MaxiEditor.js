@@ -106,6 +106,7 @@ export class MaxiEditor {
     this._readOnly = !!this.config.readOnly;
     this._destroyed = false;
     this._mediaQuery = null;
+    this._classObserver = null;
 
     this._mount(element);
     this._createView();
@@ -733,7 +734,11 @@ export class MaxiEditor {
   // Theme
   // ------------------------------------------------------------------------
 
-  /** @param {'light'|'dark'|'auto'} theme */
+  /**
+   * @param {'light'|'dark'|'auto'|'class'} theme - 'auto' follows the
+   *   operating system; 'class' follows a "dark" class on <html> (Tailwind's
+   *   class-based dark mode, Flux, and most dark mode switches)
+   */
   setTheme(theme) {
     this.config.theme = theme;
     this._applyTheme();
@@ -747,6 +752,9 @@ export class MaxiEditor {
 
   _resolvedTheme() {
     if (this.config.theme === 'dark') return 'dark';
+    if (this.config.theme === 'class') {
+      return typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    }
     if (this.config.theme === 'auto' && typeof window.matchMedia === 'function') {
       return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
@@ -754,13 +762,33 @@ export class MaxiEditor {
   }
 
   _applyTheme() {
-    if (this.config.theme === 'auto' && !this._mediaQuery && typeof window.matchMedia === 'function') {
+    this._watchTheme();
+    this.applyThemeTo(this.container);
+    if (this.popovers) this.popovers.all.forEach(p => this.applyThemeTo(p.element));
+  }
+
+  /** Listens for what the theme follows ('auto': the system, 'class': <html>), and only that */
+  _watchTheme() {
+    const theme = this._destroyed ? null : this.config.theme;
+    if (theme === 'auto' && !this._mediaQuery && typeof window.matchMedia === 'function') {
       this._mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       this._onSchemeChange = () => this._applyTheme();
       this._mediaQuery.addEventListener('change', this._onSchemeChange);
+    } else if (theme !== 'auto' && this._mediaQuery) {
+      this._mediaQuery.removeEventListener('change', this._onSchemeChange);
+      this._mediaQuery = null;
     }
-    this.applyThemeTo(this.container);
-    if (this.popovers) this.popovers.all.forEach(p => this.applyThemeTo(p.element));
+    if (theme === 'class' && !this._classObserver && typeof MutationObserver !== 'undefined') {
+      let last = this._resolvedTheme();
+      this._classObserver = new MutationObserver(() => {
+        const now = this._resolvedTheme();
+        if (now !== last) { last = now; this._applyTheme(); }
+      });
+      this._classObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    } else if (theme !== 'class' && this._classObserver) {
+      this._classObserver.disconnect();
+      this._classObserver = null;
+    }
   }
 
   /** Copies the theme and accent colour onto an element (used by popovers) */
@@ -884,7 +912,7 @@ export class MaxiEditor {
     this._destroyed = true;
 
     if (this.isFullscreen) document.documentElement.classList.remove('maxi-has-fullscreen');
-    if (this._mediaQuery) this._mediaQuery.removeEventListener('change', this._onSchemeChange);
+    this._watchTheme(); // stops listening, now that the editor is destroyed
     this.popovers.destroy();
     if (this.bubbleMenu) this.bubbleMenu.destroy();
     if (this.slashMenu) this.slashMenu.destroy();

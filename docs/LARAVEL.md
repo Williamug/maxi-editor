@@ -333,7 +333,7 @@ Without the trait, images are embedded in the HTML as (shrunk) data URLs.
 | `preset` | `full` (the default) or `minimal`, or [your own](HOW_TO.md#add-my-own-toolbar-button). See below. |
 | `toolbar` | Your own list of [toolbar items](API.md#toolbar-items), replacing the preset's. The plugins they need are added for you. `:toolbar="[]"` hides the toolbar. |
 | `height` | `'400px'`, or `'auto'` to grow with the content. |
-| `theme` | `light` (the default), `dark`, or `auto` to follow the operating system. To follow your app's dark mode switch (such as Flux's), see [Dark mode](#dark-mode). |
+| `theme` | `light` (the default), `dark`, `auto` to follow the operating system, or `class` to follow a `dark` class on `<html>` (see [Dark mode](#dark-mode)). |
 | `config` | Any other [editor option](API.md#options), as a PHP array: `:config="['statusBar' => true]"`. |
 | `uploads` | Force Livewire uploads on or off (by default they're on when the component uses the trait). |
 | `id`, `placeholder`, `required`, `readonly`, `disabled`, `autofocus`, `aria-label` | Work as on a textarea. A `<label for>` matching the `id` becomes the editor's accessible name. |
@@ -385,7 +385,19 @@ The attributes on one `<x-maxi-editor>` win over these defaults.
 
 ## Dark mode
 
-`theme="auto"` follows the **operating system**. The starter kits' Flux appearance switcher, and Tailwind's class-based dark mode, put a `dark` class on `<html>` instead, which can differ from the system setting. To make every editor follow that class, add the script in [Follow my app's dark mode](HOW_TO.md#follow-my-apps-dark-mode) to your layout's `<head>` (with a starter kit, to `partials/head.blade.php`).
+| Your app | Use |
+| --- | --- |
+| A starter kit with Flux, or Tailwind's class-based dark mode (a `dark` class on `<html>`) | `theme="class"` |
+| No dark mode switch, following the operating system | `theme="auto"` |
+| Always light or always dark | `theme="light"`, `theme="dark"` |
+
+Set it for every editor in `config/maxi-editor.php`:
+
+```php
+'config' => ['theme' => 'class'],
+```
+
+With `theme="class"`, the editor switches as soon as the class changes, for example when someone picks dark in Flux's appearance settings. For apps that mark dark mode another way, see [Follow my app's dark mode](HOW_TO.md#follow-my-apps-dark-mode).
 
 ## Custom buttons and plugins
 

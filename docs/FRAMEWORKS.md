@@ -174,7 +174,7 @@ Options you'll often want, as you write them in each framework:
 | `placeholder` | `placeholder="Write…"` | `placeholder="Write…"` | Shown when the editor is empty |
 | `ariaLabel` | `ariaLabel="Body"` | `aria-label="Body"` | The editor's accessible name |
 | `height` | `height="400px"` or `"auto"` | `height="400px"` | Fixed height, or grow with the content (`minHeight`, `maxHeight` as limits) |
-| `theme` | `theme="dark"` | `theme="dark"` | `light` (the default), `dark`, or `auto` (the operating system) |
+| `theme` | `theme="dark"` | `theme="dark"` | `light` (the default), `dark`, `auto` (the operating system) or `class` (a `dark` class on `<html>`) |
 | `accentColor` | `accentColor="#e11d48"` | `accent-color="#e11d48"` | Active buttons, focus rings, links and the caret |
 | `readOnly` | `readOnly` | `read-only` | No editing |
 | `statusBar` | `statusBar` | `status-bar` | Word count, characters and reading time |
@@ -193,7 +193,7 @@ Options you'll often want, as you write them in each framework:
 
 ## Dark mode
 
-`theme="auto"` follows the operating system. If your app has its own dark mode switch, pass your app's state instead, and the editor switches in place:
+`theme="auto"` follows the operating system. If your app's dark mode switch puts a `dark` class on `<html>` (Tailwind's class-based dark mode, and most switches), use `theme="class"`. Otherwise, pass your app's state, and the editor switches in place:
 
 ```jsx
 <MaxiEditor value={body} onChange={setBody} theme={isDark ? 'dark' : 'light'} />

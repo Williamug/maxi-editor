@@ -18,11 +18,13 @@ Every [option](API.md#options) has the same name everywhere. Only the way you wr
 | You use | You write |
 | --- | --- |
 | Blade (Laravel) | `<x-maxi-editor wire:model="body" height="400px" :config="['statusBar' => true]" />` |
-| HTML markup | `<textarea name="body" data-maxi-editor='{"height": "400px", "statusBar": true}'></textarea>` |
+| HTML markup | `<textarea name="body" data-maxi-editor='{"preset": "full", "height": "400px", "statusBar": true}'></textarea>` |
 | React | `<MaxiEditor value={body} onChange={setBody} height="400px" statusBar />` |
 | Vue | `<MaxiEditor v-model="body" height="400px" status-bar />` |
 | Svelte 5 | `<MaxiEditor bind:value={body} height="400px" statusBar />` |
 | JavaScript | `MaxiEditor.set('#editor', { height: '400px', statusBar: true })` |
+
+In HTML markup, JSON options start from the editor's defaults (a bold, italic and underline toolbar). Add `"preset": "full"` (or `"minimal"`) to start from a preset, as above. In Blade and the components, the `full` preset is the starting point unless you name another.
 
 In Blade:
 - `preset`, `toolbar`, `height` and `theme` are attributes of their own. Everything else goes in `:config`, as a PHP array.
@@ -54,40 +56,54 @@ In Blade, for example a button that focuses the editor:
 
 ## Switch between light and dark
 
-`theme` is `'light'` (the default), `'dark'`, or `'auto'`, which follows the operating system. In Laravel, set a default for every editor in `config/maxi-editor.php`: `'config' => ['theme' => 'auto']`.
+| `theme` | The editor is |
+| --- | --- |
+| `'light'` (the default) | Light |
+| `'dark'` | Dark |
+| `'auto'` | Whatever the operating system is set to |
+| `'class'` | Dark when `<html>` has a `dark` class, as set by Tailwind's class-based dark mode and the Laravel starter kits' Flux appearance switcher |
+
+`'auto'` and `'class'` update the editor when the setting or the class changes.
 
 ```blade
 <x-maxi-editor wire:model="body" theme="dark" />
 ```
 
 ```jsx
-<MaxiEditor value={body} onChange={setBody} theme={dark ? 'dark' : 'light'} />
+<MaxiEditor value={body} onChange={setBody} theme="dark" />
 ```
 
-In the components, changing `theme` updates the editor in place. In code: `editor.setTheme('dark')`.
+In Laravel, set a default for every editor in `config/maxi-editor.php`: `'config' => ['theme' => 'class']`. In the components, changing `theme` updates the editor in place. In code: `editor.setTheme('dark')`.
 
 ## Follow my app's dark mode
 
 `theme="auto"` follows the **operating system**. If your app has its own dark mode switch, the editor must follow your app instead.
 
-**In React, Vue or Svelte**, pass your app's state: `theme={isDark ? 'dark' : 'light'}`.
+**If your app puts a `dark` class on `<html>`** (Tailwind's class-based dark mode, Flux in the Laravel starter kits, and most dark mode switches), use `theme="class"`:
 
-**In Blade or HTML**, with a `dark` class on `<html>`: this is how Tailwind's class-based dark mode works, and how the Laravel starter kits' Flux appearance switcher works. Add this to your layout's `<head>`:
+```blade
+<x-maxi-editor wire:model="body" theme="class" />
+```
+
+```html
+<textarea name="body" data-maxi-editor='{"preset": "full", "theme": "class"}'></textarea>
+```
+
+**In React, Vue or Svelte**, `theme="class"` works too, or pass your app's state: `theme={isDark ? 'dark' : 'light'}`.
+
+**If your app marks dark mode another way**, such as `data-theme="dark"`, set the theme yourself when it changes. For editors created from markup:
 
 ```html
 <script>
-  // Keep every editor in step with the "dark" class on <html>
   (() => {
-    const theme = () => document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    const theme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     document.addEventListener('maxi:init', (event) => event.detail.editor.setTheme(theme()));
     new MutationObserver(() => {
       document.querySelectorAll('[data-maxi-editor]').forEach((el) => el.maxiEditor?.setTheme(theme()));
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   })();
 </script>
 ```
-
-Editors start in your app's theme, switch when it switches, and editors added later (by Livewire or `wire:navigate`) start in the right theme too. If your app marks dark mode another way, such as `data-theme="dark"`, change the two lines that read the class.
 
 ## Change the accent colour
 

@@ -332,7 +332,7 @@ The options you'll use most. Every option is in the [API reference](docs/API.md#
 | `content` | `string` | element's HTML | Initial HTML. Defaults to the element's content (or the textarea's value). |
 | `height` | `string` | `'200px'` | Height of the editing area, or `'auto'` to grow with the content. |
 | `placeholder` | `string` | `'Start typing...'` | Shown when the editor is empty. |
-| `theme` | `'light' \| 'dark' \| 'auto'` | `'light'` | `'auto'` follows the operating system. |
+| `theme` | `'light' \| 'dark' \| 'auto' \| 'class'` | `'light'` | `'auto'` follows the operating system, `'class'` a `dark` class on `<html>` (Tailwind, Flux). |
 | `accentColor` | `string` | `#4f46e5` | Colour for active buttons, focus rings, links and the caret. |
 | `statusBar` | `boolean` | `false` | Show word count, characters and reading time under the editor. |
 | `readOnly` | `boolean` | `false` | Start in read-only mode. |

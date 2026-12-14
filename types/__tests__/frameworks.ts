@@ -36,7 +36,8 @@ h(VueEditor, { modelValue: body.value, 'onUpdate:modelValue': (v: string) => { b
 const action = maxiEditor(document.createElement('div'), { value: '', onChange: html => html.length, placeholder: 'x' });
 action.update({ value: '<p>a</p>', theme: 'auto' });
 action.destroy();
-// @ts-expect-error theme must be light, dark or auto
+action.update({ theme: 'class' });
+// @ts-expect-error theme must be light, dark, auto or class
 maxiEditor(document.createElement('div'), { theme: 'blue' });
 
 // Svelte component type
