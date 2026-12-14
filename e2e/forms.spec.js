@@ -101,3 +101,24 @@ test('the page passes axe', async ({ page }) => {
     .analyze();
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`)).toEqual([]);
 });
+
+test("theme 'class' follows a dark class on <html>, as Flux and Tailwind set it", async ({ page }) => {
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin',
+    `<textarea id="themed" data-maxi-editor='{"preset": "full", "theme": "class"}'></textarea>`));
+  const editor = page.locator('#themed + .maxi');
+  await expect(editor).toHaveAttribute('data-maxi-theme', 'light');
+
+  // The class flips while a menu is open: the menu follows too
+  await editor.locator('[data-command="headingSelector"]').click();
+  const menu = page.locator('.maxi-menu:not([hidden])');
+  await expect(menu).toHaveAttribute('data-maxi-theme', 'light');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect(editor).toHaveAttribute('data-maxi-theme', 'dark');
+  await expect(menu).toHaveAttribute('data-maxi-theme', 'dark');
+
+  // The operating system's setting doesn't matter
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(editor).toHaveAttribute('data-maxi-theme', 'dark');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await expect(editor).toHaveAttribute('data-maxi-theme', 'light');
+});

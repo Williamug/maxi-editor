@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`theme: 'class'`** follows a `dark` class on `<html>`, as set by Tailwind's class-based dark mode, the Laravel starter kits' Flux appearance switcher and most dark mode switches, and updates when it changes. `'auto'` still follows the operating system
+- **[How do I…?](docs/HOW_TO.md)**, a guide with short answers for Blade, HTML markup, React, Vue, Svelte and JavaScript
+
+### Fixed
+- An editor whose theme changes from `'auto'` to another theme stops listening for the operating system's setting
+
 ## [3.2.0] - 2026-12-13
 
 ### Added

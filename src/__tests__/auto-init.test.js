@@ -251,6 +251,28 @@ describe('autoInit', () => {
     expect(editor.toolbar.getButton('insertTable')).toBeTruthy();
   });
 
+  test('a preset added before starting gives markup editors your own plugins and buttons', () => {
+    // As documented for Blade (preset="blog") and data-maxi-editor="blog" with a bundler
+    class TimestampPlugin {
+      static init(editor) {
+        editor.registerCommand('insertTimestamp', () => true);
+        editor.registerToolbarItem('insertTimestamp', { label: 'Insert date', command: 'insertTimestamp' });
+      }
+    }
+    presets.blog = { toolbar: ['bold', 'insertLink', 'insertTimestamp'], plugins: [TimestampPlugin] };
+    try {
+      document.body.innerHTML = `<textarea data-maxi-editor="blog"></textarea><textarea data-maxi-editor='{"preset":"blog","height":"400px"}'></textarea>`;
+      const [byName, byJson] = autoInit();
+      for (const editor of [byName, byJson]) {
+        expect(editor.toolbar.getButton('insertTimestamp')).toBeTruthy();
+        expect(editor.toolbar.getButton('insertLink')).toBeTruthy(); // its plugin is still added for you
+      }
+      expect(byJson.config.height).toBe('400px');
+    } finally {
+      delete presets.blog;
+    }
+  });
+
   test('one broken element does not stop the others', () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     document.body.innerHTML = `<textarea data-maxi-editor='{"plugins":[1]}'></textarea><textarea data-maxi-editor="minimal"></textarea>`;
