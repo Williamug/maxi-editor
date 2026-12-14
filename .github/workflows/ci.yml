@@ -26,9 +26,9 @@ jobs:
         run: npm run build
       - name: Check dist is up to date
         run: |
-          if ! git diff --quiet -- dist; then
-            echo "::error::dist/ is out of date. Run 'npm run build' and commit the result."
-            git diff --stat -- dist
+          if ! git diff --quiet -- dist resources/boost/skills || [ -n "$(git ls-files --others --exclude-standard -- resources/boost/skills)" ]; then
+            echo "::error::dist/ or resources/boost/skills/ is out of date. Run 'npm run build' and commit the result."
+            git diff --stat -- dist resources/boost/skills
             exit 1
           fi
 

@@ -34,6 +34,7 @@ Looking for a specific setting, like the theme, the toolbar or a word count? See
 - [Forms](#forms)
 - [Image uploads](#image-uploads)
 - [TypeScript](#typescript)
+- [AI coding agents](#ai-coding-agents)
 
 ## React
 
@@ -334,3 +335,7 @@ const editor = useRef<Editor | null>(null);
 ```
 
 `maxi-editor/vue` exports `MaxiEditorVueProps` and `MaxiEditorVueExposed`, `maxi-editor/svelte` exports `MaxiEditorActionParams`, and the Svelte 5 component is typed for `bind:value` and `bind:editor`.
+
+## AI coding agents
+
+The package ships agent skills for these components. Run `npx skills sync` after installing to link them into your agents' folders (`.claude/skills/`, `.agents/skills/`…), or see [AI coding agents](AI_AGENTS.md) for other ways.

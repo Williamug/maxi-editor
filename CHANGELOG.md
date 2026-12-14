@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-14
+
+### Added
+- **Agent skills** for coding agents (`maxi-editor`, `maxi-editor-laravel`, `maxi-editor-frameworks`) and a Laravel Boost guideline. Laravel Boost picks them up from the Composer or npm package, `npx skills sync` links them in JavaScript projects, and `npx skills add Williamug/maxi-editor` installs them from GitHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md)
+
 ## [3.3.0] - 2026-12-14
 
 ### Added
@@ -239,7 +244,8 @@ editor.destroy(); // Always call when done
 
 ---
 
-[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/Williamug/maxi-editor/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/Williamug/maxi-editor/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/Williamug/maxi-editor/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...v3.1.0

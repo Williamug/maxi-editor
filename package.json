@@ -1,7 +1,7 @@
 {
   "name": "maxi-editor",
   "type": "module",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "MaxiEditor is a free, open source, modern rich text editor built on ProseMirror: a clean, themeable UI with a floating toolbar, slash commands, Markdown shortcuts, tables, task lists and images, plus a plugin architecture and sanitized, predictable HTML output.",
   "main": "dist/maxi-editor.min.js",
   "module": "src/index.js",
@@ -45,7 +45,9 @@
     "!src/test-fixtures.js",
     "types",
     "!types/__tests__",
-    "docs"
+    "docs",
+    "skills",
+    "resources/boost/skills"
   ],
   "sideEffects": [
     "*.css",
@@ -53,7 +55,7 @@
   ],
   "scripts": {
     "dev": "webpack serve --config webpack.dev.cjs",
-    "build": "webpack --config webpack.prod.cjs",
+    "build": "webpack --config webpack.prod.cjs && node scripts/sync-skills.mjs",
     "test": "jest --config=jest.config.cjs",
     "test:watch": "jest --config=jest.config.cjs --watch",
     "test:coverage": "jest --config=jest.config.cjs --coverage",
