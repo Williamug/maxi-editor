@@ -418,6 +418,42 @@ describe('MaxiEditor', () => {
       expect(container.dataset.maxiTheme).toBe('light');
     });
 
+    it("theme 'class' follows a dark class on <html>, until the theme or editor changes", async () => {
+      const html = document.documentElement;
+      const flush = () => new Promise(resolve => setTimeout(resolve, 0)); // MutationObserver runs after the change
+      html.classList.add('dark');
+      try {
+        editor = new MaxiEditor(container, { theme: 'class' });
+        expect(container.dataset.maxiTheme).toBe('dark');
+
+        html.classList.remove('dark');
+        await flush();
+        expect(container.dataset.maxiTheme).toBe('light');
+
+        html.classList.add('other'); // unrelated classes are ignored
+        html.classList.add('dark');
+        await flush();
+        expect(container.dataset.maxiTheme).toBe('dark');
+
+        // Another theme stops following the class
+        editor.setTheme('light');
+        html.classList.remove('dark');
+        html.classList.add('dark');
+        await flush();
+        expect(container.dataset.maxiTheme).toBe('light');
+        expect(editor._classObserver).toBeNull();
+
+        // ...and following again starts again; destroying stops it
+        editor.setTheme('class');
+        expect(container.dataset.maxiTheme).toBe('dark');
+        editor.destroy();
+        expect(editor._classObserver).toBeNull();
+        editor = null;
+      } finally {
+        html.classList.remove('dark', 'other');
+      }
+    });
+
     it('toggles full screen', () => {
       editor = new MaxiEditor(container, { toolbar: ['fullscreen'] });
       editor.executeCommand('fullscreen');

@@ -21,10 +21,14 @@ Then import the stylesheet once, for example in your app's entry file or root la
 import 'maxi-editor/style.css';
 ```
 
+Looking for a specific setting, like the theme, the toolbar or a word count? See [How do I…?](HOW_TO.md).
+
 - [React](#react)
 - [Vue](#vue)
 - [Svelte](#svelte)
 - [Options](#options)
+- [Dark mode](#dark-mode)
+- [Your own buttons and slash menu entries](#your-own-buttons-and-slash-menu-entries)
 - [What every component does](#what-every-component-does)
 - [Next.js, Nuxt and SvelteKit](#nextjs-nuxt-and-sveltekit)
 - [Forms](#forms)
@@ -156,10 +160,79 @@ As with `data-maxi-editor`, a component starts from the **`full` preset** (headi
 <MaxiEditor toolbar={['bold', 'myItem']} plugins={[MyPlugin]} />        {/* your own plugins */}
 ```
 
+The presets:
+
+| Preset | Toolbar | Height |
+| --- | --- | --- |
+| `full` (the default) | undo, redo, text style, bold, italic, underline, strikethrough, code, text colour, highlight, alignment, bulleted, numbered and task lists, link, image, table | 300px |
+| `minimal` | bold, italic, underline, link, bulleted and numbered lists | 200px |
+
+Options you'll often want, as you write them in each framework:
+
+| Option | React and Svelte | Vue | What it does |
+| --- | --- | --- | --- |
+| `placeholder` | `placeholder="Write…"` | `placeholder="Write…"` | Shown when the editor is empty |
+| `ariaLabel` | `ariaLabel="Body"` | `aria-label="Body"` | The editor's accessible name |
+| `height` | `height="400px"` or `"auto"` | `height="400px"` | Fixed height, or grow with the content (`minHeight`, `maxHeight` as limits) |
+| `theme` | `theme="dark"` | `theme="dark"` | `light` (the default), `dark`, `auto` (the operating system) or `class` (a `dark` class on `<html>`) |
+| `accentColor` | `accentColor="#e11d48"` | `accent-color="#e11d48"` | Active buttons, focus rings, links and the caret |
+| `readOnly` | `readOnly` | `read-only` | No editing |
+| `statusBar` | `statusBar` | `status-bar` | Word count, characters and reading time |
+| `toolbar` | `toolbar={['bold', 'italic']}` | `:toolbar="['bold', 'italic']"` | The buttons, in order. `[]` hides the toolbar |
+| `bubbleMenu` | `bubbleMenu={false}` | `:bubble-menu="false"` | The floating toolbar on selected text, or a list of its buttons |
+| `slashCommands`, `markdownShortcuts` | `slashCommands={false}` | `:slash-commands="false"` | Turn off the `/` menu, or formatting as you type |
+| `headingLevels` | `headingLevels={[2, 3]}` | `:heading-levels="[2, 3]"` | The heading levels offered |
+| `uploadImage` | `uploadImage={upload}` | `:upload-image="upload"` | Upload images to your server (see [Image uploads](#image-uploads)) |
+| `onSelectionChange` | `onSelectionChange={fn}` | `:on-selection-change="fn"` | Called when the selection moves |
+
 **Changing options later:** `theme`, `readOnly`, `accentColor`, `height` and `width` update the editor in place. The others (`toolbar`, `plugins`, `preset`…) are read when the editor is created. To change one of those, give the component a new `key`, which recreates it:
 
 ```jsx
 <MaxiEditor key={toolbarName} toolbar={toolbars[toolbarName]} value={body} onChange={setBody} />
+```
+
+## Dark mode
+
+`theme="auto"` follows the operating system. If your app's dark mode switch puts a `dark` class on `<html>` (Tailwind's class-based dark mode, and most switches), use `theme="class"`. Otherwise, pass your app's state, and the editor switches in place:
+
+```jsx
+<MaxiEditor value={body} onChange={setBody} theme={isDark ? 'dark' : 'light'} />
+```
+
+```vue
+<MaxiEditor v-model="body" :theme="isDark ? 'dark' : 'light'" />
+```
+
+## Your own buttons and slash menu entries
+
+A toolbar button comes from a plugin. Add the button to `toolbar` and the plugin to `plugins`. To keep the `full` preset's buttons, start from `presets.full.toolbar`:
+
+```jsx
+import { presets } from 'maxi-editor';
+import { MaxiEditor } from 'maxi-editor/react';
+import { TimestampPlugin } from './timestamp-plugin';
+
+<MaxiEditor
+  value={body}
+  onChange={setBody}
+  toolbar={[...presets.full.toolbar, 'insertTimestamp']}
+  plugins={[TimestampPlugin]}
+/>
+```
+
+[Add my own toolbar button](HOW_TO.md#add-my-own-toolbar-button) shows the plugin. Vue (`:toolbar`, `:plugins`) and Svelte take the same props.
+
+Slash menu entries and keyboard shortcuts can be added once the editor exists, in `onReady` (React and Svelte) or `@ready` (Vue):
+
+```jsx
+<MaxiEditor
+  value={body}
+  onChange={setBody}
+  onReady={(editor) => {
+    editor.registerSlashCommand({ id: 'note', label: 'Note', run: (e) => e.executeCommand('blockquote') });
+    editor.addShortcut('Mod-Shift-t', 'insertTable');
+  }}
+/>
 ```
 
 ## What every component does

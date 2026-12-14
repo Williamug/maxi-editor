@@ -44,7 +44,7 @@ In React, Vue or Svelte, use the components instead: see [React, Vue and Svelte]
 | `minHeight` / `maxHeight` | `string` | – | Limits for the editing area, useful with `height: 'auto'`. |
 | `width` | `string` | – | Width of the editor. |
 | `placeholder` | `string` | `'Start typing...'` | Shown while the editor is empty. |
-| `theme` | `'light'`, `'dark'` or `'auto'` | `'light'` | `'auto'` follows the operating system and updates when it changes. |
+| `theme` | `'light'`, `'dark'`, `'auto'` or `'class'` | `'light'` | `'auto'` follows the operating system, and `'class'` a `dark` class on `<html>` (Tailwind's class-based dark mode, Flux, and most dark mode switches). Both update when it changes. |
 | `accentColor` | `string` | `#4f46e5` | Colour of active buttons, focus rings, links and the caret. |
 | `statusBar` | `boolean` | `false` | Word count, characters and reading time under the editor. |
 | `readOnly` | `boolean` | `false` | Start in read-only mode. |
@@ -123,7 +123,7 @@ When the toolbar runs out of space, the items that don't fit move into a "More" 
 | --- | --- |
 | `focus()` / `blur()` / `hasFocus()` | Focus management. |
 | `setReadOnly(boolean)` / `isReadOnly()` | Turn editing off and on. |
-| `setTheme('light' \| 'dark' \| 'auto')` | Change the theme. |
+| `setTheme('light' \| 'dark' \| 'auto' \| 'class')` | Change the theme. |
 | `setAccentColor(color)` | Change the accent colour; `null` restores the default. |
 | `applyThemeTo(element)` | Give an element outside the editor (such as your own popup) the editor's theme and accent. |
 | `setHeight(value)` / `setWidth(value)` | Resize the editor. |
@@ -253,7 +253,7 @@ The value of `data-maxi-editor` is:
 
 - **empty**: the `full` preset;
 - **a preset name**: `full` or `minimal`;
-- **JSON options**: any of the [options](#options) that can be written as JSON. Add `"preset": "minimal"` to start from a preset.
+- **JSON options**: any of the [options](#options) that can be written as JSON. These start from the editor's own defaults (a bold, italic and underline toolbar), not from a preset: add `"preset": "full"` or `"preset": "minimal"` to start from one, as in `{"preset": "full", "theme": "class"}`.
 
 The plugins the toolbar needs are added for you. The element's `placeholder`, `readonly`, `disabled` and `autofocus` attributes and its `<label>` (or `aria-label`) are used, unless the JSON sets those options itself. Inside a Livewire component, `data-maxi-uploads` uploads images through Livewire (see [Laravel](LARAVEL.md#image-uploads)).
 

@@ -5,7 +5,12 @@ import type { EditorState, Plugin as ProseMirrorPlugin, Transaction, Command } f
 import type { EditorView } from 'prosemirror-view';
 import type { Schema, Node as ProseMirrorNode } from 'prosemirror-model';
 
-export type Theme = 'light' | 'dark' | 'auto';
+/**
+ * 'auto' follows the operating system. 'class' follows a "dark" class on
+ * <html>, as set by Tailwind's class-based dark mode, Flux and most dark
+ * mode switches.
+ */
+export type Theme = 'light' | 'dark' | 'auto' | 'class';
 export type NotifyType = 'info' | 'success' | 'error';
 
 /** Built-in toolbar items. Plugins add more (see MaxiEditorPlugin), and '|' adds a separator. */
