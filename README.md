@@ -64,6 +64,7 @@ import MaxiEditor from 'maxi-editor/svelte/MaxiEditor.svelte';  // <MaxiEditor b
 - [Quick start](#quick-start)
 - [Laravel and Livewire](#laravel-and-livewire)
 - [React, Vue and Svelte](#react-vue-and-svelte)
+- [AI coding agents](#ai-coding-agents)
 - [Installation](#installation)
 - [Features](#features)
 - [Using the editor in a form](#using-the-editor-in-a-form)
@@ -227,6 +228,10 @@ import { MaxiEditor } from 'maxi-editor/react';
 ```
 
 Every editor option is a prop, the plugins the toolbar needs are added for you, the cursor stays put while the value round-trips, and `name="body"` adds a hidden input for form posts and server actions. They render on the server, so Next.js, Nuxt and SvelteKit need no client-only wrappers. Svelte 3 and 4 get an action, `use:maxiEditor`. Full guide: [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md).
+
+## AI coding agents
+
+MaxiEditor ships agent skills, so Claude Code, Cursor, Codex and other agents know how to use it. Laravel Boost picks them up (`php artisan boost:update`), and in JavaScript projects `npx skills sync` links them from the installed package. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
 
 ## Installation
 

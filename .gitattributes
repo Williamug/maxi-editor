@@ -5,6 +5,8 @@
 /e2e                export-ignore
 /examples           export-ignore
 /images             export-ignore
+/scripts            export-ignore
+/skills             export-ignore
 /laravel/e2e        export-ignore
 /laravel/tests      export-ignore
 /src/__tests__      export-ignore

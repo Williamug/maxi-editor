@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Agent skills** for coding agents (`maxi-editor`, `maxi-editor-laravel`, `maxi-editor-frameworks`) and a Laravel Boost guideline. Laravel Boost picks them up from the Composer or npm package, `npx skills sync` links them in JavaScript projects, and `npx skills add Williamug/maxi-editor` installs them from GitHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md)
+
 ## [3.3.0] - 2026-12-14
 
 ### Added

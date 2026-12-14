@@ -234,6 +234,11 @@ export class MyPlugin {
 - Update feature list
 - Maintain changelog
 
+### Agent skills
+
+- The agent skills in `skills/` must match how the editor is used: update the matching skill (`maxi-editor`, `maxi-editor-laravel` or `maxi-editor-frameworks`) when you change options, components or the Laravel package
+- Run `npm run build` to copy them to `resources/boost/skills/` (CI checks the copy) and `npm test` to validate them. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md)
+
 ### API Documentation
 
 - Document all public methods
