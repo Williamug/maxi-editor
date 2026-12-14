@@ -15,6 +15,7 @@
 <p align="center">
   <a href="docs/GETTING_STARTED.md"><strong>Get started</strong></a> ·
   <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/HOW_TO.md">How do I…?</a> ·
   <a href="docs/API.md">API reference</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>

@@ -6,12 +6,16 @@ The `williamug/maxi-editor` Composer package gives you a Blade component that wo
 <x-maxi-editor wire:model="body" />
 ```
 
+Looking for a specific setting, like the theme, the toolbar or a word count? See [How do I…?](HOW_TO.md).
+
 - [Installation](#installation)
 - [Tutorial: a blog post editor in Livewire](#tutorial-a-blog-post-editor-in-livewire)
 - [Livewire](#livewire)
 - [Image uploads](#image-uploads)
 - [Plain Blade forms](#plain-blade-forms)
 - [Options](#options)
+- [Dark mode](#dark-mode)
+- [Custom buttons and plugins](#custom-buttons-and-plugins)
 - [Without the Blade component](#without-the-blade-component)
 - [Alpine.js](#alpinejs)
 - [Bundling with Vite instead](#bundling-with-vite-instead)
@@ -36,6 +40,15 @@ Add the editor's assets to your layout's `<head>`:
 </head>
 ```
 
+**Put it in the layout your pages really use.** Apps can have several layouts, and a page whose layout lacks `@maxiEditorAssets` shows no editor. In the Laravel starter kits (Livewire, with Flux), every layout includes `resources/views/partials/head.blade.php`, so add it at the end of that file:
+
+```blade
+{{-- resources/views/partials/head.blade.php --}}
+@vite(['resources/css/app.css', 'resources/js/app.js'])
+@fluxAppearance
+@maxiEditorAssets
+```
+
 That's all. `@maxiEditorAssets` adds the stylesheet and a deferred script, served by your app from the package (at `/maxi-editor/...`), so they always match the installed version and are cached by browsers. To load them from jsDelivr instead, set `MAXI_EDITOR_ASSETS=cdn` in `.env`.
 
 ## Tutorial: a blog post editor in Livewire
@@ -51,7 +64,7 @@ php artisan storage:link
 
 Check that `APP_URL` in `.env` is the address you open the app at, since image URLs are built from it.
 
-**2. Add the assets to your layout**, `resources/views/components/layouts/app.blade.php` (Livewire 3) or `resources/views/layouts/app.blade.php` (Livewire 4):
+**2. Add the assets to your layout**, `resources/views/components/layouts/app.blade.php` (Livewire 3) or `resources/views/layouts/app.blade.php` (Livewire 4). With a starter kit, use `resources/views/partials/head.blade.php` instead (see [Installation](#installation)):
 
 ```blade
 <head>
@@ -314,13 +327,40 @@ Without the trait, images are embedded in the HTML as (shrunk) data URLs.
 
 | Attribute | Description |
 | --- | --- |
-| `preset` | `full` (the default: headings, formatting, colours, lists, links, images and tables) or `minimal` (bold, italic, underline, links and lists). |
-| `toolbar` | Your own list of [toolbar items](API.md#toolbar-items). The plugins they need are added for you. |
-| `height`, `theme` | Shortcuts for those editor options. |
-| `config` | Any [editor option](API.md#options), as an array. |
-| `value` | Initial HTML for plain forms. |
+| `wire:model` | The Livewire property to bind, with any [modifier](#livewire). |
+| `name` | The form field name, for [plain forms](#plain-blade-forms). |
+| `value` | Initial HTML for plain forms (`old()` input wins after a failed validation). |
+| `preset` | `full` (the default) or `minimal`, or [your own](HOW_TO.md#add-my-own-toolbar-button). See below. |
+| `toolbar` | Your own list of [toolbar items](API.md#toolbar-items), replacing the preset's. The plugins they need are added for you. `:toolbar="[]"` hides the toolbar. |
+| `height` | `'400px'`, or `'auto'` to grow with the content. |
+| `theme` | `light` (the default), `dark`, or `auto` to follow the operating system. To follow your app's dark mode switch (such as Flux's), see [Dark mode](#dark-mode). |
+| `config` | Any other [editor option](API.md#options), as a PHP array: `:config="['statusBar' => true]"`. |
 | `uploads` | Force Livewire uploads on or off (by default they're on when the component uses the trait). |
-| `class`, `style` | Applied to the wrapper. Every other attribute goes on the textarea. |
+| `id`, `placeholder`, `required`, `readonly`, `disabled`, `autofocus`, `aria-label` | Work as on a textarea. A `<label for>` matching the `id` becomes the editor's accessible name. |
+| `class`, `style`, `wire:key`, `x-show`, `x-cloak` | Go on the editor's outer element, so `class="max-w-3xl"` sets its width. |
+| Anything else | Goes on the textarea. |
+
+The presets:
+
+| Preset | Toolbar | Height |
+| --- | --- | --- |
+| `full` | undo, redo, text style, bold, italic, underline, strikethrough, code, text colour, highlight, alignment, bulleted, numbered and task lists, link, image, table | 300px |
+| `minimal` | bold, italic, underline, link, bulleted and numbered lists | 200px |
+
+Options you'll often want, all in `:config`:
+
+| Option | Example | What it does |
+| --- | --- | --- |
+| `statusBar` | `true` | Word count, characters and reading time under the editor |
+| `accentColor` | `'#e11d48'` | Colour of active buttons, focus rings, links and the caret |
+| `minHeight`, `maxHeight` | `'200px'`, `'600px'` | Limits for `height="auto"` |
+| `bubbleMenu` | `false`, or `['bold', 'italic', 'insertLink']` | The floating toolbar on selected text, or its buttons |
+| `slashCommands`, `markdownShortcuts` | `false` | Turn off the `/` menu, or formatting as you type |
+| `headingLevels` | `[2, 3]` | The heading levels offered |
+| `pasteAsPlainText` | `true` | Remove all formatting from pasted content |
+| `customShortcuts` | `['Mod-Shift-t' => 'insertTable']` | Your own keyboard shortcuts |
+
+[How do I…?](HOW_TO.md) shows every one of these, and more, in Blade and in JavaScript.
 
 Defaults for every editor live in `config/maxi-editor.php`:
 
@@ -331,7 +371,7 @@ php artisan vendor:publish --tag=maxi-editor-config
 ```php
 return [
     'preset' => 'full',
-    'config' => ['theme' => 'auto'],          // any editor option
+    'config' => [],                           // any editor option, e.g. ['theme' => 'auto', 'statusBar' => true]
     'assets' => ['source' => 'local'],        // or 'cdn'
     'uploads' => [
         'disk' => 'public',
@@ -340,6 +380,16 @@ return [
     ],
 ];
 ```
+
+The attributes on one `<x-maxi-editor>` win over these defaults.
+
+## Dark mode
+
+`theme="auto"` follows the **operating system**. The starter kits' Flux appearance switcher, and Tailwind's class-based dark mode, put a `dark` class on `<html>` instead, which can differ from the system setting. To make every editor follow that class, add the script in [Follow my app's dark mode](HOW_TO.md#follow-my-apps-dark-mode) to your layout's `<head>` (with a starter kit, to `partials/head.blade.php`).
+
+## Custom buttons and plugins
+
+Plugins are JavaScript, so they can't be written in a Blade attribute. To add your own toolbar button, bundle the editor with Vite and define a preset that includes your plugin, then use `preset="your-preset"`. [Add my own toolbar button](HOW_TO.md#add-my-own-toolbar-button) shows how. Slash menu entries and keyboard shortcuts work with `@maxiEditorAssets` too: see [Add a slash menu entry](HOW_TO.md#add-a-slash-menu-entry).
 
 To change the component's markup: `php artisan vendor:publish --tag=maxi-editor-views`.
 
@@ -422,7 +472,7 @@ To get plain text, for example for a summary or search index: `Str::limit(strip_
 
 ## Troubleshooting
 
-**There's a plain textarea instead of an editor.** `@maxiEditorAssets` is missing from the layout's `<head>`, or the script didn't load. Check the browser console and network tab. If you run `php artisan route:cache`, clear and rebuild it after installing the package, so its asset route is included.
+**There's no editor, or a plain textarea instead.** `@maxiEditorAssets` is missing from the layout the page really uses, or the script didn't load. Apps often have several layouts: in the Laravel starter kits, put it in `resources/views/partials/head.blade.php`, which every layout includes. To check, view the page's source and search for `maxi-editor.min.js`. Check the browser console and network tab. If you run `php artisan route:cache`, clear and rebuild it after installing the package, so its asset route is included.
 
 **The editor shows, but changes aren't saved.** Check that `wire:model` names a public property, and with `wire:model.blur` on Livewire 4, use `wire:model.live.blur`. In a plain form, check that the component has a `name`.
 
