@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-14
+
 ### Added
 - **`theme: 'class'`** follows a `dark` class on `<html>`, as set by Tailwind's class-based dark mode, the Laravel starter kits' Flux appearance switcher and most dark mode switches, and updates when it changes. `'auto'` still follows the operating system
 - **[How do I…?](docs/HOW_TO.md)**, a guide with short answers for Blade, HTML markup, React, Vue, Svelte and JavaScript
+
+### Changed
+- The README opens with a demo GIF, setup for each stack and why the editor fits forms and Livewire
 
 ### Fixed
 - An editor whose theme changes from `'auto'` to another theme stops listening for the operating system's setting
@@ -234,7 +239,8 @@ editor.destroy(); // Always call when done
 
 ---
 
-[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/Williamug/maxi-editor/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/Williamug/maxi-editor/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/Williamug/maxi-editor/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Williamug/maxi-editor/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Williamug/maxi-editor/compare/v2.0.1...v3.0.0
