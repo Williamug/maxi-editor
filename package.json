@@ -45,7 +45,9 @@
     "!src/test-fixtures.js",
     "types",
     "!types/__tests__",
-    "docs"
+    "docs",
+    "skills",
+    "resources/boost/skills"
   ],
   "sideEffects": [
     "*.css",
@@ -53,7 +55,7 @@
   ],
   "scripts": {
     "dev": "webpack serve --config webpack.dev.cjs",
-    "build": "webpack --config webpack.prod.cjs",
+    "build": "webpack --config webpack.prod.cjs && node scripts/sync-skills.mjs",
     "test": "jest --config=jest.config.cjs",
     "test:watch": "jest --config=jest.config.cjs --watch",
     "test:coverage": "jest --config=jest.config.cjs --coverage",

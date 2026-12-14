@@ -22,6 +22,7 @@ Looking for a specific setting, like the theme, the toolbar or a word count? See
 - [Several editors, loops and modals](#several-editors-loops-and-modals)
 - [Displaying saved content](#displaying-saved-content)
 - [Troubleshooting](#troubleshooting)
+- [AI coding agents and Laravel Boost](#ai-coding-agents-and-laravel-boost)
 - [Supported versions](#supported-versions)
 - [How it works](#how-it-works)
 
@@ -499,6 +500,10 @@ To get plain text, for example for a summary or search index: `Str::limit(strip_
 **Saved content looks different on the page.** Wrap it in `class="maxi-root maxi-content"` (see [Displaying saved content](#displaying-saved-content)), and check that your sanitizer keeps the `style` attributes the editor uses.
 
 **The editor appears twice or loses its toolbar after navigating.** Make sure you aren't also creating editors yourself with `MaxiEditor.set()` on the same textarea, and that the script is loaded once (`@maxiEditorAssets` only in the layout).
+
+## AI coding agents and Laravel Boost
+
+The package ships agent skills and a guideline for [Laravel Boost](https://laravel.com/docs/boost), so your coding agent knows how to use the component, where `@maxiEditorAssets` goes, how to sanitize, and how to fix common problems. After installing the package, run `php artisan boost:update` and add `williamug/maxi-editor` when asked (or select it in `php artisan boost:install`). See [AI coding agents](AI_AGENTS.md).
 
 ## Supported versions
 
